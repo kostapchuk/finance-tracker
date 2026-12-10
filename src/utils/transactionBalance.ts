@@ -110,7 +110,7 @@ export async function reverseTransactionBalance(
  * Call this after creating or updating a transaction (to apply the new effects).
  */
 export async function applyTransactionBalance(
-  transaction: Transaction,
+  transaction: Omit<Transaction, 'createdAt' | 'updatedAt'>,
   loans: Loan[]
 ): Promise<void> {
   const {
