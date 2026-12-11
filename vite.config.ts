@@ -41,6 +41,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       manifest: false,
+      workbox: {
+        globIgnores: ['**/node_modules/**/*', '**/vendor-analytics-*.js'],
+      },
     }),
   ],
   build: {

@@ -74,7 +74,17 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=moderate
       - run: npm run build
+        env:
+          # Exercise the production analytics bundle without accessing a live project.
+          VITE_POSTHOG_PROJECT_TOKEN: phc_ci_bundle_size
+          VITE_POSTHOG_HOST: https://us.i.posthog.com
       - run: npm run size
+      - name: Check that PostHog is excluded from precache
+        run: |
+          if grep -q 'vendor-analytics-' dist/sw.js; then
+            echo "::error::The PWA service worker precaches PostHog"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: build-output

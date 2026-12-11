@@ -27,16 +27,16 @@ describe('isAnalyticsEnabled', () => {
 })
 
 describe('posthogOptions', () => {
-  it('masks on-screen text and inputs to avoid leaking financial data', () => {
-    expect(posthogOptions.mask_all_text).toBe(true)
-    expect(posthogOptions.mask_all_element_attributes).toBe(true)
-    expect(posthogOptions.session_recording.maskAllInputs).toBe(true)
-    expect(posthogOptions.session_recording.maskTextSelector).toBe('*')
+  it('captures pageviews without recording the app UI or creating person profiles', () => {
+    expect(posthogOptions.capture_pageview).toBe(true)
+    expect(posthogOptions.autocapture).toBe(false)
+    expect(posthogOptions.disable_session_recording).toBe(true)
+    expect(posthogOptions.person_profiles).toBe('never')
   })
 })
 
 const posthogMock = vi.hoisted(() => ({ init: vi.fn(), capture: vi.fn() }))
-vi.mock('posthog-js', () => ({ default: posthogMock }))
+vi.mock('posthog-js/dist/module.slim.no-external', () => ({ default: posthogMock }))
 
 describe('initAnalytics', () => {
   beforeEach(() => {
