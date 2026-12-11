@@ -7,13 +7,13 @@ import { PaymentDialog } from './PaymentDialog'
 
 import { BlurredAmount } from '@/components/ui/BlurredAmount'
 import { Button } from '@/components/ui/button'
-import { loanRepo, transactionRepo } from '@/database/repositories'
+import { loanRepo } from '@/database/repositories'
 import type { Loan } from '@/database/types'
+import { saveLoanWithTransaction } from '@/features/loans/utils/loanWrites'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useAppStore } from '@/store/useAppStore'
 import { trackEvent } from '@/utils/analytics'
 import { formatCurrency, resolveMainCurrencyAmount } from '@/utils/currency'
-import { applyTransactionBalance } from '@/utils/transactionBalance'
 
 export function LoansPage() {
   const loans = useAppStore((state) => state.loans)
@@ -64,35 +64,19 @@ export function LoansPage() {
   }, [activeGiven, activeReceived])
 
   const handleSaveLoan = async (data: LoanFormData, isEdit: boolean, loanId?: number) => {
+    const details = {
+      type: data.type,
+      personName: data.personName,
+      description: data.description,
+      amount: data.amount,
+      currency: data.currency,
+      accountId: data.accountId,
+      dueDate: data.dueDate,
+    }
     if (isEdit && loanId) {
-      // Edit: just update loan fields, no transaction/balance changes
-      await loanRepo.update(loanId, {
-        type: data.type,
-        personName: data.personName,
-        description: data.description,
-        amount: data.amount,
-        currency: data.currency,
-        accountId: data.accountId,
-        dueDate: data.dueDate,
-      })
+      await loanRepo.update(loanId, details)
     } else {
-      // Create: save loan, create transaction, update account balance
-      const newLoanId = await loanRepo.create({
-        type: data.type,
-        personName: data.personName,
-        description: data.description,
-        amount: data.amount,
-        currency: data.currency,
-        paidAmount: 0,
-        status: 'active',
-        accountId: data.accountId,
-        dueDate: data.dueDate,
-      })
-
-      const account = accounts.find((a) => a.id === data.accountId)
-      // Amount to use for account balance update
-      const balanceAmount = data.accountAmount ?? data.amount
-
+      const account = accounts.find((item) => item.id === data.accountId)
       const storedMainCurrencyAmount = resolveMainCurrencyAmount({
         entryCurrency: data.currency,
         accountCurrency: account?.currency,
@@ -100,30 +84,15 @@ export function LoansPage() {
         entryAmount: data.amount,
         manualAmount: data.mainCurrencyAmount,
       })
-
-      // Create transaction record
-      const transactionType =
-        data.type === 'given' ? ('loan_given' as const) : ('loan_received' as const)
-      const transactionId = (await transactionRepo.create({
-        type: transactionType,
-        amount: balanceAmount,
+      await saveLoanWithTransaction(details, {
+        amount: data.accountAmount ?? data.amount,
         currency: account?.currency || data.currency,
-        date: new Date(),
-        loanId: newLoanId as number,
         accountId: data.accountId,
         mainCurrencyAmount: storedMainCurrencyAmount,
         mainCurrencyAmountCurrency:
-          storedMainCurrencyAmount == undefined ? undefined : mainCurrency,
+          storedMainCurrencyAmount === undefined ? undefined : mainCurrency,
         comment: `${data.type === 'given' ? t('loanTo') : t('loanFrom')} ${data.personName}`,
-      })) as number
-
-      // loan_given: you give money out → balance decreases
-      // loan_received: you receive money → balance increases
-      // (loans param is unused for these transaction types, only loan_payment needs it)
-      const savedTransaction = await transactionRepo.getById(transactionId)
-      if (savedTransaction) {
-        await applyTransactionBalance(savedTransaction, loans)
-      }
+      })
 
       trackEvent('loan_created', { type: data.type })
 

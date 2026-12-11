@@ -1,31 +1,49 @@
+import { db } from '@/database/db'
 import { accountRepo, loanRepo, transactionRepo } from '@/database/repositories'
 import type { Transaction, Loan } from '@/database/types'
 
 export async function deleteLoanWithTransactions(loan: Loan): Promise<void> {
   if (!loan.id) return
 
-  const transactions = await transactionRepo.getByLoan(loan.id)
+  const loanId = loan.id
+  await db.transaction('rw', [db.accounts, db.loans, db.transactions], async () => {
+    const current = await loanRepo.getById(loanId)
+    if (!current) return
 
-  for (const transaction of transactions) {
-    // loan_payment reversal already updates loan.paidAmount via loanRepo.reversePayment,
-    // but this loan is about to be deleted outright, so that side effect is harmless.
-    await reverseTransactionBalance(transaction, [loan])
-
-    if (transaction.id) {
-      await transactionRepo.delete(transaction.id)
+    const transactions = await transactionRepo.getByLoan(loanId)
+    for (const transaction of transactions) {
+      await reverseTransactionBalance(transaction, [current])
+      if (transaction.id) await transactionRepo.delete(transaction.id)
     }
-  }
-
-  await loanRepo.delete(loan.id)
+    await loanRepo.delete(loanId)
+  })
 }
 
-/**
- * Reverse a transaction's balance effects on accounts.
- * Call this before deleting a transaction or updating it (to undo the old effects).
- */
-export async function reverseTransactionBalance(
-  transaction: Transaction,
-  loans: Loan[]
+type BalanceTransaction = Omit<Transaction, 'createdAt' | 'updatedAt'>
+
+function accountDirection(type: Transaction['type'], loan?: Loan): number {
+  switch (type) {
+    case 'income':
+    case 'loan_received': {
+      return 1
+    }
+    case 'expense':
+    case 'transfer':
+    case 'loan_given': {
+      return -1
+    }
+    case 'loan_payment': {
+      if (loan?.type === 'given') return 1
+      if (loan?.type === 'received') return -1
+      return 0
+    }
+  }
+}
+
+async function changeTransactionBalance(
+  transaction: BalanceTransaction,
+  loans: Loan[],
+  direction: 1 | -1
 ): Promise<void> {
   const {
     type,
@@ -37,156 +55,35 @@ export async function reverseTransactionBalance(
     loanId,
     loanCurrencyAmount,
   } = transaction
-  // Amount actually applied to accountId's balance when the transaction was created
-  const appliedAmount = accountAmount ?? amount
+  const loan =
+    type === 'loan_payment' && loanId ? loans.find((item) => item.id === loanId) : undefined
 
-  switch (type) {
-    case 'income': {
-      if (accountId) {
-        await accountRepo.updateBalance(accountId, -appliedAmount)
-      }
-      break
-    }
+  if (type === 'loan_payment' && loanId) {
+    const paymentAmount = loanCurrencyAmount ?? amount
+    await (direction === 1
+      ? loanRepo.recordPayment(loanId, paymentAmount)
+      : loanRepo.reversePayment(loanId, paymentAmount))
+  }
 
-    case 'expense': {
-      if (accountId) {
-        await accountRepo.updateBalance(accountId, appliedAmount)
-      }
-      break
-    }
-
-    case 'transfer': {
-      // Reverse transfer: add back to source, subtract from target
-      if (accountId) {
-        await accountRepo.updateBalance(accountId, amount)
-      }
-      if (toAccountId) {
-        const targetAmount = toAmount ?? amount
-        await accountRepo.updateBalance(toAccountId, -targetAmount)
-      }
-      break
-    }
-
-    case 'loan_given': {
-      // Original: balance decreased (money went out) → reverse: add back
-      if (accountId) {
-        await accountRepo.updateBalance(accountId, appliedAmount)
-      }
-      break
-    }
-
-    case 'loan_received': {
-      // Original: balance increased (money came in) → reverse: subtract
-      if (accountId) {
-        await accountRepo.updateBalance(accountId, -appliedAmount)
-      }
-      break
-    }
-
-    case 'loan_payment': {
-      if (loanId) {
-        const paymentAmount = loanCurrencyAmount ?? amount
-        await loanRepo.reversePayment(loanId, paymentAmount)
-
-        // Reverse account balance change
-        if (accountId) {
-          const loan = loans.find((l) => l.id === loanId)
-          if (loan?.type === 'given') {
-            // Payment on given loan: money came back → reverse: subtract
-            await accountRepo.updateBalance(accountId, -appliedAmount)
-          } else if (loan?.type === 'received') {
-            // Payment on received loan: money went out → reverse: add back
-            await accountRepo.updateBalance(accountId, appliedAmount)
-          }
-        }
-      }
-      break
-    }
+  const accountSign = accountDirection(type, loan)
+  if (accountId && accountSign) {
+    await accountRepo.updateBalance(accountId, direction * accountSign * (accountAmount ?? amount))
+  }
+  if (type === 'transfer' && toAccountId) {
+    await accountRepo.updateBalance(toAccountId, direction * (toAmount ?? amount))
   }
 }
 
-/**
- * Apply a transaction's balance effects on accounts.
- * Call this after creating or updating a transaction (to apply the new effects).
- */
-export async function applyTransactionBalance(
-  transaction: Omit<Transaction, 'createdAt' | 'updatedAt'>,
+export function applyTransactionBalance(
+  transaction: BalanceTransaction,
   loans: Loan[]
 ): Promise<void> {
-  const {
-    type,
-    accountId,
-    amount,
-    accountAmount,
-    toAccountId,
-    toAmount,
-    loanId,
-    loanCurrencyAmount,
-  } = transaction
-  // Amount to apply to accountId's balance, in the account's own currency.
-  // Falls back to `amount` when the transaction currency already matches the account.
-  const appliedAmount = accountAmount ?? amount
+  return changeTransactionBalance(transaction, loans, 1)
+}
 
-  switch (type) {
-    case 'income': {
-      if (accountId) {
-        await accountRepo.updateBalance(accountId, appliedAmount)
-      }
-      break
-    }
-
-    case 'expense': {
-      if (accountId) {
-        await accountRepo.updateBalance(accountId, -appliedAmount)
-      }
-      break
-    }
-
-    case 'transfer': {
-      if (accountId) {
-        await accountRepo.updateBalance(accountId, -amount)
-      }
-      if (toAccountId) {
-        const targetAmount = toAmount ?? amount
-        await accountRepo.updateBalance(toAccountId, targetAmount)
-      }
-      break
-    }
-
-    case 'loan_given': {
-      // Money goes out → balance decreases
-      if (accountId) {
-        await accountRepo.updateBalance(accountId, -appliedAmount)
-      }
-      break
-    }
-
-    case 'loan_received': {
-      // Money comes in → balance increases
-      if (accountId) {
-        await accountRepo.updateBalance(accountId, appliedAmount)
-      }
-      break
-    }
-
-    case 'loan_payment': {
-      if (loanId) {
-        const paymentAmount = loanCurrencyAmount ?? amount
-        await loanRepo.recordPayment(loanId, paymentAmount)
-
-        // Update account balance
-        if (accountId) {
-          const loan = loans.find((l) => l.id === loanId)
-          if (loan?.type === 'given') {
-            // Payment on given loan: money comes back → balance increases
-            await accountRepo.updateBalance(accountId, appliedAmount)
-          } else if (loan?.type === 'received') {
-            // Payment on received loan: money goes out → balance decreases
-            await accountRepo.updateBalance(accountId, -appliedAmount)
-          }
-        }
-      }
-      break
-    }
-  }
+export function reverseTransactionBalance(
+  transaction: BalanceTransaction,
+  loans: Loan[]
+): Promise<void> {
+  return changeTransactionBalance(transaction, loans, -1)
 }
