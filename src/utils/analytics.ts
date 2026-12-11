@@ -1,23 +1,21 @@
-import type { PostHog, PostHogConfig, Properties } from 'posthog-js'
+import type { PostHog, PostHogConfig, Properties } from 'posthog-js/dist/module.slim.no-external'
 
 import { useAppStore } from '@/store/useAppStore'
 
 // Injected at build time by the Deploy workflow from GitHub secrets. PostHog
 // project tokens are write-only, so they are safe in the client bundle.
 export const POSTHOG_TOKEN: string | undefined = import.meta.env.VITE_POSTHOG_PROJECT_TOKEN
-export const POSTHOG_HOST: string | undefined = import.meta.env.VITE_POSTHOG_HOST
+export const POSTHOG_HOST: string = import.meta.env.VITE_POSTHOG_HOST || 'https://us.i.posthog.com'
 
 export const posthogOptions = {
   api_host: POSTHOG_HOST,
   defaults: '2026-05-30',
-  // This is a finance app: never send on-screen text (amounts, names, comments)
-  // or element attributes with autocaptured clicks or session replays.
-  mask_all_text: true,
-  mask_all_element_attributes: true,
-  session_recording: {
-    maskAllInputs: true,
-    maskTextSelector: '*',
-  },
+  // Keep data collection to page visits and explicit product events.
+  capture_pageview: true,
+  capture_pageleave: false,
+  autocapture: false,
+  disable_session_recording: true,
+  person_profiles: 'never',
 } as const satisfies Partial<PostHogConfig>
 
 /**
@@ -47,14 +45,14 @@ export type AnalyticsEvent =
   | 'loan_fully_paid'
 
 let client: PostHog | undefined
-let pending: [AnalyticsEvent, Properties | undefined][] = []
+let pending: [AnalyticsEvent, Properties | undefined][] | undefined = []
 
 /** Captures a custom event; events sent before PostHog loads are queued. */
 export function trackEvent(event: AnalyticsEvent, properties?: Properties): void {
   if (client) {
     client.capture(event, properties)
   } else {
-    pending.push([event, properties])
+    pending?.push([event, properties])
   }
 }
 
@@ -64,14 +62,20 @@ export function trackEvent(event: AnalyticsEvent, properties?: Properties): void
  */
 export async function initAnalytics(enabled = isAnalyticsEnabled()): Promise<void> {
   if (!enabled || !POSTHOG_TOKEN) {
-    pending = []
+    pending = undefined
     return
   }
-  const { default: posthog } = await import('posthog-js')
-  posthog.init(POSTHOG_TOKEN, posthogOptions)
-  client = posthog
-  for (const [event, properties] of pending) posthog.capture(event, properties)
-  pending = []
+  try {
+    const { default: posthog } = await import('posthog-js/dist/module.slim.no-external')
+    posthog.init(POSTHOG_TOKEN, posthogOptions)
+    client = posthog
+    for (const [event, properties] of pending ?? []) posthog.capture(event, properties)
+  } catch {
+    console.warn('PostHog failed to initialize')
+    return
+  } finally {
+    pending = undefined
+  }
 
   useAppStore.subscribe((state, prev) => {
     if (state.activeView !== prev.activeView) {
