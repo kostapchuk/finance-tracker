@@ -278,13 +278,11 @@ export function HistoryPage() {
           if (dateFilter === 'year' && txDate < yearStart) return false
           if (dateFilter === 'custom') {
             if (customDateFrom) {
-              const fromDate = new Date(customDateFrom)
-              fromDate.setHours(0, 0, 0, 0)
+              const fromDate = new Date(`${customDateFrom}T00:00:00`)
               if (txDate < fromDate) return false
             }
             if (customDateTo) {
-              const toDate = new Date(customDateTo)
-              toDate.setHours(23, 59, 59, 999)
+              const toDate = new Date(`${customDateTo}T23:59:59.999`)
               if (txDate > toDate) return false
             }
           }
