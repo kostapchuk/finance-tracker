@@ -204,11 +204,9 @@ export function PaymentDialog({ loan, open, onClose, editTransaction }: PaymentD
 
     setIsLoading(true)
     try {
-      if (paymentId !== undefined) {
-        await deleteLoanPayment(loan.id, paymentId)
-      } else {
-        await deleteLoanWithTransactions(loan)
-      }
+      await (paymentId === undefined
+        ? deleteLoanWithTransactions(loan)
+        : deleteLoanPayment(loan.id, paymentId))
       await Promise.all([refreshLoans(), refreshTransactions(), refreshAccounts()])
       handleClose()
     } catch (error) {

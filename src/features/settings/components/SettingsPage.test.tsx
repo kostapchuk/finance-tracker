@@ -11,6 +11,7 @@ import {
   customCurrencyRepo,
   incomeSourceRepo,
   loanRepo,
+  settingsRepo,
   transactionRepo,
 } from '@/database/repositories'
 import { useAppStore } from '@/store/useAppStore'
@@ -125,6 +126,25 @@ describe('SettingsPage main view', () => {
     const privacy = screen.getByText('privacyMode').closest('div.flex.items-center.justify-between')
     fireEvent.click(within(privacy as HTMLElement).getByRole('button'))
     await waitFor(() => expect(useAppStore.getState().blurFinancialFigures).toBe(true))
+  })
+
+  it('keeps preferences unchanged when they fail to save', async () => {
+    const error = new Error('preferences unavailable')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(settingsRepo, 'update').mockRejectedValue(error)
+    render(<SettingsPage />)
+
+    fireEvent.click(screen.getByRole('button', { name: /BYN/ }))
+    fireEvent.click(screen.getByRole('option', { name: '€ EUR' }))
+    const privacy = screen.getByText('privacyMode').closest('div.flex.items-center.justify-between')
+    fireEvent.click(within(privacy as HTMLElement).getByRole('button'))
+
+    await waitFor(() => expect(log).toHaveBeenCalledWith('Failed to save main currency:', error))
+    await waitFor(() => expect(log).toHaveBeenCalledWith('Failed to save privacy setting:', error))
+    expect(useAppStore.getState()).toMatchObject({
+      mainCurrency: 'BYN',
+      blurFinancialFigures: false,
+    })
   })
 
   it('exports a JSON backup', () => {
@@ -360,6 +380,37 @@ describe('SettingsPage management sections', () => {
     expect(alertSpy).toHaveBeenCalledWith('accountUsedByLoans')
     expect(confirm).not.toHaveBeenCalled()
     expect(useAppStore.getState().accounts).toHaveLength(2)
+  })
+
+  it('keeps the account visible when deletion fails', async () => {
+    const error = new Error('account deletion failed')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(globalThis, 'confirm').mockReturnValue(true)
+    vi.spyOn(accountRepo, 'delete').mockRejectedValue(error)
+    render(<SettingsPage />)
+    openSection('accounts')
+
+    const row = screen.getByText('Wallet').closest('.rounded-xl') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => expect(log).toHaveBeenCalledWith('Delete failed:', error))
+    expect(screen.getByText('Wallet')).toBeInTheDocument()
+    await expect(accountRepo.getById(walletId)).resolves.toMatchObject({ name: 'Wallet' })
+  })
+
+  it('keeps the account order visible when saving the reorder fails', async () => {
+    const error = new Error('account reorder failed')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(accountRepo, 'update').mockRejectedValue(error)
+    render(<SettingsPage />)
+    openSection('accounts')
+
+    const originalOrder = useAppStore.getState().accounts.map((account) => account.id)
+    await act(async () => drag(originalOrder[0]!, originalOrder[1]))
+
+    await waitFor(() => expect(log).toHaveBeenCalledWith('Reorder failed:', error))
+    expect(useAppStore.getState().accounts.map((account) => account.id)).toEqual(originalOrder)
+    await expect(accountRepo.getById(walletId)).resolves.not.toHaveProperty('sortOrder')
   })
 
   it('shows empty states', async () => {

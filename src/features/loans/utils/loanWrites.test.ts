@@ -111,9 +111,8 @@ it('removes just the payment and rolls back if removing its history entry fails'
   await saveLoanWithTransaction({ ...details, accountId }, entry)
   const [loan] = await loanRepo.getAll()
   await saveLoanPayment(loan.id!, { ...entry, amount: 55, loanCurrencyAmount: 50 })
-  const payment = (await transactionRepo.getByLoan(loan.id!)).find(
-    (tx) => tx.type === 'loan_payment'
-  )!
+  const transactions = await transactionRepo.getByLoan(loan.id!)
+  const payment = transactions.find((tx) => tx.type === 'loan_payment')!
   vi.spyOn(transactionRepo, 'delete').mockRejectedValueOnce(new Error('delete failed'))
 
   await expect(deleteLoanPayment(loan.id!, payment.id!)).rejects.toThrow('delete failed')
@@ -121,10 +120,66 @@ it('removes just the payment and rolls back if removing its history entry fails'
   await expect(accountRepo.getById(accountId)).resolves.toMatchObject({ balance: 145 })
 
   await deleteLoanPayment(loan.id!, payment.id!)
+  await deleteLoanPayment(loan.id!, payment.id!)
+  const [openingEntry] = await transactionRepo.getByLoan(loan.id!)
+  await expect(deleteLoanPayment(loan.id!, openingEntry.id!)).rejects.toThrow(
+    'Loan payment is no longer available to delete'
+  )
   await expect(loanRepo.getById(loan.id!)).resolves.toMatchObject({
     paidAmount: 0,
     status: 'active',
   })
   await expect(accountRepo.getById(accountId)).resolves.toMatchObject({ balance: 90 })
   await expect(transactionRepo.getByLoan(loan.id!)).resolves.toMatchObject([{ type: 'loan_given' }])
+})
+
+it('rejects a loan opening entry for a removed account', async () => {
+  await accountRepo.delete(accountId)
+  await expect(
+    saveLoanWithTransaction({ ...details, accountId }, { accountId, amount: 110, currency: 'USD' })
+  ).rejects.toThrow('Transaction account no longer exists')
+  await expect(loanRepo.getAll()).resolves.toEqual([])
+  await expect(transactionRepo.getAll()).resolves.toEqual([])
+})
+
+it('rejects an edit when the opening entry does not belong to the loan', async () => {
+  const loanId = await created(
+    loanRepo.create({ ...details, accountId, status: 'active', paidAmount: 0 })
+  )
+  const transactionId = await created(
+    transactionRepo.create({
+      type: 'loan_given',
+      accountId,
+      amount: 110,
+      currency: 'USD',
+      date: new Date(),
+      loanId: loanId + 1,
+    })
+  )
+  await expect(
+    saveLoanWithTransaction(
+      { ...details, amount: 250 },
+      { accountId, amount: 275, currency: 'USD' },
+      {
+        loanId,
+        transactionId,
+      }
+    )
+  ).rejects.toThrow('Loan transaction is no longer available to edit')
+  await expect(loanRepo.getById(loanId)).resolves.toMatchObject({ amount: 100 })
+  await expect(transactionRepo.getById(transactionId)).resolves.toMatchObject({ amount: 110 })
+  await expect(accountRepo.getById(accountId)).resolves.toMatchObject({ balance: 200 })
+})
+
+it('rejects editing a payment that was removed after the form opened', async () => {
+  const loanId = await created(
+    loanRepo.create({ ...details, accountId, status: 'active', paidAmount: 0 })
+  )
+  const payment = { accountId, amount: 77, currency: 'USD', loanCurrencyAmount: 70 }
+  await expect(saveLoanPayment(loanId, payment, 999)).rejects.toThrow(
+    'Loan payment is no longer available to edit'
+  )
+  await expect(loanRepo.getById(loanId)).resolves.toMatchObject({ paidAmount: 0 })
+  await expect(accountRepo.getById(accountId)).resolves.toMatchObject({ balance: 200 })
+  await expect(transactionRepo.getAll()).resolves.toEqual([])
 })

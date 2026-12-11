@@ -359,10 +359,17 @@ describe('HistoryPage list', () => {
 
     expect(screen.getAllByText('Food')).toHaveLength(50)
 
-    act(() => intersect([{ isIntersecting: true }]))
-
-    await waitFor(() => expect(screen.getAllByText('Food')).toHaveLength(55))
-    expect(screen.getByText('showingAllTransactions')).toBeInTheDocument()
+    vi.useFakeTimers()
+    try {
+      await act(async () => {
+        intersect([{ isIntersecting: true }])
+        await vi.runOnlyPendingTimersAsync()
+      })
+      expect(screen.getAllByText('Food')).toHaveLength(55)
+      expect(screen.getByText('showingAllTransactions')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
