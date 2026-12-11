@@ -31,7 +31,11 @@ export function ServiceWorkerProvider({ children }: { children: React.ReactNode 
     <ServiceWorkerContext.Provider
       value={{
         needRefresh: showUpdate,
-        updateServiceWorker: () => updateServiceWorker(true),
+        updateServiceWorker: () => {
+          void updateServiceWorker(true).catch((error: unknown) =>
+            console.error('Failed to update service worker:', error)
+          )
+        },
       }}
     >
       {children}

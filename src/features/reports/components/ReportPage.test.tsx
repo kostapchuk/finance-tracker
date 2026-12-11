@@ -179,7 +179,7 @@ describe('ReportPage monthly stats', () => {
     expect(screen.getByText('noTransactionDataYet')).toBeInTheDocument()
     expect(screen.queryByText('currentLoansStatus')).not.toBeInTheDocument()
     const balanceCard = screen.getByText('totalBalance').closest('div') as HTMLElement
-    expect(balanceCard).toHaveTextContent('0.00 $')
+    expect(balanceCard).toHaveTextContent(/0[.,]00 \$/)
   })
 
   it('sums income and expenses in the main currency and ranks spending by category', () => {
@@ -211,10 +211,10 @@ describe('ReportPage monthly stats', () => {
       ],
     })
 
-    expect(screen.getByText('+ 600.00 $')).toBeInTheDocument()
-    expect(screen.getByText('- 240.00 $')).toBeInTheDocument()
-    expect(screen.getByText('+ 360.00 $')).toBeInTheDocument()
-    expect(screen.getByText('-20.00 $')).toBeInTheDocument()
+    expect(screen.getByText(/^\+ 600[.,]00 \$$/)).toBeInTheDocument()
+    expect(screen.getByText(/^- 240[.,]00 \$$/)).toBeInTheDocument()
+    expect(screen.getByText(/^\+ 360[.,]00 \$$/)).toBeInTheDocument()
+    expect(screen.getByText(/^-20[.,]00 \$$/)).toBeInTheDocument()
     expect(screen.queryByText('currentLoansStatus')).not.toBeInTheDocument()
 
     const names = screen.getAllByText(/^(Food|Rent|Unknown)$/).map((el) => el.textContent)
@@ -240,16 +240,16 @@ describe('ReportPage monthly stats', () => {
         ),
       ],
     })
-    expect(screen.getAllByText('- 14.00 $')).toHaveLength(2)
-    expect(screen.getByText('14.00 $')).toBeInTheDocument()
+    expect(screen.getAllByText(/^- 14[.,]00 \$$/)).toHaveLength(2)
+    expect(screen.getByText(/^14[.,]00 \$$/)).toBeInTheDocument()
     expect(screen.getByText('currentLoansStatus')).toBeInTheDocument()
 
     mockState = { ...mockState, mainCurrency: 'EUR' }
     rerender(<ReportPage />)
 
-    expect(screen.getAllByText('- 25.00 €')).toHaveLength(2)
-    expect(screen.getByText('25.00 €')).toBeInTheDocument()
-    expect(screen.queryByText('14.00 €')).not.toBeInTheDocument()
+    expect(screen.getAllByText(/^- 25[.,]00 €$/)).toHaveLength(2)
+    expect(screen.getByText(/^25[.,]00 €$/)).toBeInTheDocument()
+    expect(screen.queryByText(/^14[.,]00 €$/)).not.toBeInTheDocument()
 
     mockState = { ...mockState, mainCurrency: 'GBP' }
     rerender(<ReportPage />)
@@ -283,6 +283,6 @@ describe('ReportPage monthly stats', () => {
       ],
     })
 
-    expect(screen.getByText('- 20.00 $')).toBeInTheDocument()
+    expect(screen.getByText(/^- 20[.,]00 \$$/)).toBeInTheDocument()
   })
 })

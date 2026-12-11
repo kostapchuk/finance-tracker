@@ -1,4 +1,3 @@
-/* eslint-disable react-hooks/rules-of-hooks */
 import { test as base } from '@playwright/test';
 import { IndexedDBHelper } from '../helpers/indexeddb.helper';
 import { DashboardPage } from '../page-objects/dashboard.page';

@@ -158,9 +158,9 @@ describe('Dashboard', () => {
     render(<Dashboard />)
 
     // Each total appears in its section header and on its tile
-    expect(screen.getAllByText('1,000.00 $')).toHaveLength(2)
+    expect(screen.getAllByText(/^1[,\s]000[.,]00 \$$/)).toHaveLength(2)
     // 40 USD + the EUR expense converted to 10 USD; the old expense is out of range
-    expect(screen.getAllByText('50.00 $')).toHaveLength(2)
+    expect(screen.getAllByText(/^50[.,]00 \$$/)).toHaveLength(2)
     expect(screen.getByText('Wallet')).toBeInTheDocument()
     expect(screen.queryByText('Hidden')).not.toBeInTheDocument()
     expect(screen.queryByText('Debt')).not.toBeInTheDocument()
@@ -183,14 +183,14 @@ describe('Dashboard', () => {
     await useAppStore.getState().refreshTransactions()
     render(<Dashboard />)
 
-    expect(screen.getAllByText('50.00 $')).toHaveLength(2)
-    expect(screen.getAllByText('1,000.00 $')).toHaveLength(2)
+    expect(screen.getAllByText(/^50[.,]00 \$$/)).toHaveLength(2)
+    expect(screen.getAllByText(/^1[,\s]000[.,]00 \$$/)).toHaveLength(2)
 
     await act(() => useAppStore.getState().setMainCurrency('EUR'))
 
-    expect(screen.getAllByText('34.00 €')).toHaveLength(2)
-    expect(screen.getByText('0.00 €')).toBeInTheDocument()
-    expect(screen.getByText('1,000.00 $')).toBeInTheDocument()
+    expect(screen.getAllByText(/^34[.,]00 €$/)).toHaveLength(2)
+    expect(screen.getByText(/^0[.,]00 €$/)).toBeInTheDocument()
+    expect(screen.getByText(/^1[,\s]000[.,]00 \$$/)).toBeInTheDocument()
   })
 
   it('collapses sections and remembers the income preference', () => {

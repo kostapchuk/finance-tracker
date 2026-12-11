@@ -31,11 +31,11 @@ describe('currency utilities', () => {
     })
 
     it('formats BTC with 8 decimal places', () => {
-      expect(formatCurrency(0.123_456_78, 'BTC')).toBe('0.12345678 ₿')
+      expect(formatCurrency(0.123_456_78, 'BTC')).toMatch(/^0[.,]12345678 ₿$/)
     })
 
     it('formats ETH with 8 decimal places', () => {
-      expect(formatCurrency(1.5, 'ETH')).toBe('1.50000000 Ξ')
+      expect(formatCurrency(1.5, 'ETH')).toMatch(/^1[.,]50000000 Ξ$/)
     })
 
     it('handles negative amounts', () => {

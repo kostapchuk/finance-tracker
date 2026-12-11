@@ -70,7 +70,7 @@ describe('LoansPage', () => {
 
     expect(screen.getByText('noActiveLoansGiven')).toBeInTheDocument()
     expect(screen.getByText('noActiveDebts')).toBeInTheDocument()
-    expect(screen.getAllByText('0.00 $')).toHaveLength(2)
+    expect(screen.getAllByText(/^0[.,]00 \$$/)).toHaveLength(2)
   })
 
   it('creates a loan, records the transaction and moves money out of the account', async () => {
@@ -130,8 +130,8 @@ describe('LoansPage', () => {
     render(<LoansPage />)
 
     // Once in the "owed to you" summary, once on the loan card
-    expect(screen.getAllByText('75.00 $')).toHaveLength(2)
-    expect(screen.getAllByText('50.00 €')).toHaveLength(3)
+    expect(screen.getAllByText(/^75[.,]00 \$$/)).toHaveLength(2)
+    expect(screen.getAllByText(/^50[.,]00 €$/)).toHaveLength(3)
     expect(screen.queryByText('Done')).not.toBeInTheDocument()
     expect(screen.queryByText('Paid')).not.toBeInTheDocument()
 

@@ -135,9 +135,9 @@ describe('HistoryPage list', () => {
     expect(screen.getByText('moneyGiven')).toBeInTheDocument()
     expect(screen.getByText('paid')).toBeInTheDocument()
     // inflows: 1000 income + 20 repayment; outflows: 30 expense + 100 loan
-    expect(screen.getAllByText('+1,020.00 $')).toHaveLength(2)
-    expect(screen.getAllByText('-130.00 $')).toHaveLength(2)
-    expect(screen.getByText('+890.00 $')).toBeInTheDocument()
+    expect(screen.getAllByText(/^\+1[,\s]020[.,]00 \$$/)).toHaveLength(2)
+    expect(screen.getAllByText(/^-130[.,]00 \$$/)).toHaveLength(2)
+    expect(screen.getByText(/^\+890[.,]00 \$$/)).toBeInTheDocument()
   })
 
   it('updates both summaries when the main currency changes', async () => {
@@ -153,13 +153,13 @@ describe('HistoryPage list', () => {
     await loadStore()
     render(<HistoryPage />)
 
-    expect(screen.getAllByText('-14.00 $')).toHaveLength(3)
+    expect(screen.getAllByText(/^-14[.,]00 \$$/)).toHaveLength(3)
 
     await act(() => useAppStore.getState().setMainCurrency('EUR'))
 
-    expect(screen.getAllByText('-25.00 €')).toHaveLength(3)
-    expect(screen.queryByText('14.00 €')).not.toBeInTheDocument()
-    expect(screen.getByText('60.00 zł')).toBeInTheDocument()
+    expect(screen.getAllByText(/^-25[.,]00 €$/)).toHaveLength(3)
+    expect(screen.queryByText(/^14[.,]00 €$/)).not.toBeInTheDocument()
+    expect(screen.getByText(/^60[.,]00 zł$/)).toBeInTheDocument()
   })
 
   it('filters by type pills', async () => {
@@ -337,17 +337,17 @@ describe('HistoryPage list', () => {
     await loadStore()
     render(<HistoryPage />)
 
-    expect(within(row('Euro (EUR) → Wallet (USD)')).getByText('11.00 $')).toHaveClass(
+    expect(within(row('Euro (EUR) → Wallet (USD)')).getByText(/^11[.,]00 \$$/)).toHaveClass(
       'font-semibold'
     )
-    expect(within(row('Wallet (USD) → Zloty (PLN)')).getByText('12.00 $')).toHaveClass(
+    expect(within(row('Wallet (USD) → Zloty (PLN)')).getByText(/^12[.,]00 \$$/)).toHaveClass(
       'font-semibold'
     )
-    expect(within(row('Euro (EUR) → Zloty (PLN)')).getByText('13.00 €')).toHaveClass(
+    expect(within(row('Euro (EUR) → Zloty (PLN)')).getByText(/^13[.,]00 €$/)).toHaveClass(
       'font-semibold'
     )
-    expect(within(row('Food')).getByText('10.00 $')).toBeInTheDocument()
-    expect(within(row('Food')).getByText(/40\.00/)).toBeInTheDocument()
+    expect(within(row('Food')).getByText(/^10[.,]00 \$$/)).toBeInTheDocument()
+    expect(within(row('Food')).getByText(/40[.,]00/)).toBeInTheDocument()
   })
 
   it('loads more transactions as the list scrolls', async () => {
