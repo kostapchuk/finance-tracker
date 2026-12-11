@@ -20,6 +20,7 @@ import type { Loan, LoanType, Transaction } from '@/database/types'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useResetOnChange } from '@/hooks/useResetOnChange'
 import { useAppStore } from '@/store/useAppStore'
+import { getTransactionAmountInCurrency } from '@/utils/currency'
 import { formatDateForInput } from '@/utils/date'
 
 export interface LoanFormData {
@@ -89,7 +90,11 @@ export function LoanForm({ loan, editTransaction, open, onClose, onSave }: LoanF
           ? editTransaction.amount.toString()
           : ''
       )
-      setMainCurrencyAmount(editTransaction?.mainCurrencyAmount?.toString() || '')
+      setMainCurrencyAmount(
+        editTransaction
+          ? (getTransactionAmountInCurrency(editTransaction, mainCurrency)?.toString() ?? '')
+          : ''
+      )
     } else {
       setType('given')
       setPersonName('')

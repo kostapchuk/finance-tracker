@@ -230,6 +230,38 @@ describe('QuickTransactionModal analytics', () => {
     updatedAt: new Date(),
   }
 
+  it('records the currencies of both converted income amounts', async () => {
+    const incomeSource = { ...source, currency: 'EUR' }
+    const account = { ...accounts[0], currency: 'PLN' }
+    render(
+      <QuickTransactionModal
+        mode={{ type: 'income', source: incomeSource, preselectedAccountId: account.id }}
+        accounts={[account]}
+        onClose={vi.fn()}
+      />
+    )
+
+    const [entry, main, destination] = screen.getAllByPlaceholderText('0')
+    fireEvent.change(entry, { target: { value: '100' } })
+    fireEvent.change(main, { target: { value: '110' } })
+    fireEvent.change(destination, { target: { value: '420' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'save' }))
+    })
+
+    expect(saveMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 100,
+        currency: 'EUR',
+        mainCurrencyAmount: 110,
+        mainCurrencyAmountCurrency: 'USD',
+        accountAmount: 420,
+        accountAmountCurrency: 'PLN',
+      }),
+      undefined
+    )
+  })
+
   it.each<[string, TransactionMode]>([
     ['income', { type: 'income', source, preselectedAccountId: 1 }],
     ['expense', { type: 'expense', category, preselectedAccountId: 1 }],

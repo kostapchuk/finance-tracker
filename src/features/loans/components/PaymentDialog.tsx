@@ -20,7 +20,12 @@ import { useLanguage } from '@/hooks/useLanguage'
 import { useResetOnChange } from '@/hooks/useResetOnChange'
 import { useAppStore } from '@/store/useAppStore'
 import { trackEvent } from '@/utils/analytics'
-import { formatCurrency, getCurrencySymbol, resolveMainCurrencyAmount } from '@/utils/currency'
+import {
+  formatCurrency,
+  getCurrencySymbol,
+  resolveMainCurrencyAmount,
+  getTransactionAmountInCurrency,
+} from '@/utils/currency'
 import {
   applyTransactionBalance,
   deleteLoanWithTransactions,
@@ -72,12 +77,14 @@ export function PaymentDialog({ loan, open, onClose, editTransaction }: PaymentD
   const accountIsMain = selectedAccount?.currency === mainCurrency
   const needsMainCurrencyAmount = !!loan && !!selectedAccount && !loanIsMain && !accountIsMain
 
-  useResetOnChange([open, editTransaction, loan], () => {
+  useResetOnChange([open, editTransaction, loan, mainCurrency], () => {
     if (open) {
       if (editTransaction) {
         setAmount((editTransaction.loanCurrencyAmount ?? editTransaction.amount).toString())
         setAccountAmount(editTransaction.amount.toString())
-        setMainCurrencyAmount(editTransaction.mainCurrencyAmount?.toString() || '')
+        setMainCurrencyAmount(
+          getTransactionAmountInCurrency(editTransaction, mainCurrency)?.toString() ?? ''
+        )
         setComment(editTransaction.comment || '')
         setSelectedAccountId(
           editTransaction.accountId?.toString() || loan?.accountId?.toString() || ''
@@ -162,6 +169,8 @@ export function PaymentDialog({ loan, open, onClose, editTransaction }: PaymentD
           accountId: acctId,
           loanCurrencyAmount: paymentAmount,
           mainCurrencyAmount: storedMainCurrencyAmount,
+          mainCurrencyAmountCurrency:
+            storedMainCurrencyAmount == undefined ? undefined : mainCurrency,
           comment:
             comment ||
             `${loan.type === 'given' ? t('paymentReceivedFrom') : t('paymentMadeTo')} ${loan.personName}`,
@@ -176,6 +185,8 @@ export function PaymentDialog({ loan, open, onClose, editTransaction }: PaymentD
           accountId: acctId,
           loanCurrencyAmount: paymentAmount,
           mainCurrencyAmount: storedMainCurrencyAmount,
+          mainCurrencyAmountCurrency:
+            storedMainCurrencyAmount == undefined ? undefined : mainCurrency,
           comment:
             comment ||
             `${loan.type === 'given' ? t('paymentReceivedFrom') : t('paymentMadeTo')} ${loan.personName}`,

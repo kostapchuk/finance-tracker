@@ -33,7 +33,11 @@ import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/utils/cn'
-import { formatCurrency, resolveMainCurrencyAmount } from '@/utils/currency'
+import {
+  formatCurrency,
+  resolveMainCurrencyAmount,
+  getTransactionAmountInCurrency,
+} from '@/utils/currency'
 import { getStartOfMonth, getStartOfWeek } from '@/utils/date'
 import { applyTransactionBalance, reverseTransactionBalance } from '@/utils/transactionBalance'
 
@@ -527,6 +531,7 @@ export function HistoryPage() {
       currency: account?.currency || data.currency,
       accountId: data.accountId,
       mainCurrencyAmount: storedMainCurrencyAmount,
+      mainCurrencyAmountCurrency: storedMainCurrencyAmount == undefined ? undefined : mainCurrency,
       comment: oldTransaction.comment,
     })
 
@@ -834,6 +839,7 @@ export function HistoryPage() {
                   {txs.map((transaction) => {
                     const config = typeConfig[transaction.type]
                     const Icon = config.icon
+                    const mainAmount = getTransactionAmountInCurrency(transaction, mainCurrency)
                     return (
                       <button
                         type="button"
@@ -934,18 +940,17 @@ export function HistoryPage() {
                                   transaction.type === 'income' ? 'text-success' : 'text-foreground'
                                 )}
                               >
-                                {transaction.mainCurrencyAmount == undefined
+                                {mainAmount == undefined
                                   ? formatCurrency(transaction.amount, transaction.currency)
-                                  : formatCurrency(transaction.mainCurrencyAmount, mainCurrency)}
+                                  : formatCurrency(mainAmount, mainCurrency)}
                               </BlurredAmount>
-                              {transaction.mainCurrencyAmount != undefined &&
-                                transaction.currency !== mainCurrency && (
-                                  <p className="text-xs text-muted-foreground">
-                                    <BlurredAmount className="tabular-nums">
-                                      {formatCurrency(transaction.amount, transaction.currency)}
-                                    </BlurredAmount>
-                                  </p>
-                                )}
+                              {mainAmount != undefined && transaction.currency !== mainCurrency && (
+                                <p className="text-xs text-muted-foreground">
+                                  <BlurredAmount className="tabular-nums">
+                                    {formatCurrency(transaction.amount, transaction.currency)}
+                                  </BlurredAmount>
+                                </p>
+                              )}
                             </>
                           )}
                         </div>

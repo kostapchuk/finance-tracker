@@ -1,3 +1,18 @@
+import type { Transaction } from '@/database/types'
+
+export function getTransactionAmountInCurrency(
+  transaction: Transaction,
+  currency: string
+): number | undefined {
+  if (transaction.currency === currency) return transaction.amount
+  if (transaction.accountAmountCurrency === currency && transaction.accountAmount != undefined) {
+    return transaction.accountAmount
+  }
+  // Old records may have a conversion with no currency attached.
+  if (transaction.mainCurrencyAmountCurrency === currency) return transaction.mainCurrencyAmount
+  return undefined
+}
+
 export interface CurrencyInfo {
   code: string
   name: string

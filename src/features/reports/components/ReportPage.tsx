@@ -8,7 +8,12 @@ import { useLanguage } from '@/hooks/useLanguage'
 import { useAppStore } from '@/store/useAppStore'
 import { buildDonutGradient } from '@/utils/chart'
 import { cn } from '@/utils/cn'
-import { formatCurrency, formatCurrencyWithSign, getAmountColorClass } from '@/utils/currency'
+import {
+  formatCurrency,
+  formatCurrencyWithSign,
+  getAmountColorClass,
+  getTransactionAmountInCurrency,
+} from '@/utils/currency'
 import { getStartOfMonth, getEndOfMonth, addMonths } from '@/utils/date'
 
 export function ReportPage() {
@@ -39,16 +44,16 @@ export function ReportPage() {
     // Exclude transfers (they don't have incomeSourceId/categoryId)
     const monthlyIncome = monthlyTransactions
       .filter((t) => t.type === 'income' && t.incomeSourceId)
-      .reduce((sum, t) => sum + (t.mainCurrencyAmount ?? t.amount), 0)
+      .reduce((sum, t) => sum + (getTransactionAmountInCurrency(t, mainCurrency) ?? 0), 0)
 
     const monthlyExpenses = monthlyTransactions
       .filter((t) => t.type === 'expense' && t.categoryId)
-      .reduce((sum, t) => sum + (t.mainCurrencyAmount ?? t.amount), 0)
+      .reduce((sum, t) => sum + (getTransactionAmountInCurrency(t, mainCurrency) ?? 0), 0)
 
     const netFlow = monthlyIncome - monthlyExpenses
 
     return { balanceByCurrency, monthlyIncome, monthlyExpenses, netFlow }
-  }, [accounts, transactions, selectedMonth])
+  }, [accounts, transactions, selectedMonth, mainCurrency])
 
   // Calculate loan totals, grouped by currency (loans in different currencies
   // can't be summed into one number without a conversion)
@@ -80,8 +85,10 @@ export function ReportPage() {
 
     const byCategory: Record<number, number> = {}
     for (const t of monthlyExpenses) {
+      const amount = getTransactionAmountInCurrency(t, mainCurrency)
+      if (amount == undefined) continue
       const categoryId = t.categoryId || 0
-      byCategory[categoryId] = (byCategory[categoryId] ?? 0) + (t.mainCurrencyAmount ?? t.amount)
+      byCategory[categoryId] = (byCategory[categoryId] ?? 0) + amount
     }
 
     return Object.entries(byCategory)
@@ -94,7 +101,7 @@ export function ReportPage() {
         }
       })
       .toSorted((a, b) => b.value - a.value)
-  }, [transactions, categories, selectedMonth])
+  }, [transactions, categories, selectedMonth, mainCurrency])
 
   const monthlyTrend = useMemo(() => {
     const months: Record<string, { income: number; expenses: number }> = {}
@@ -112,7 +119,8 @@ export function ReportPage() {
       const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 
       if (months[monthKey]) {
-        const amount = t.mainCurrencyAmount ?? t.amount
+        const amount = getTransactionAmountInCurrency(t, mainCurrency)
+        if (amount == undefined) continue
         if (t.type === 'income' && t.incomeSourceId) {
           months[monthKey].income += amount
         } else if (t.type === 'expense' && t.categoryId) {
@@ -130,7 +138,7 @@ export function ReportPage() {
         income: data.income,
         expenses: data.expenses,
       }))
-  }, [transactions, selectedMonth, language])
+  }, [transactions, selectedMonth, language, mainCurrency])
 
   return (
     <div className="flex flex-col min-h-full pb-4">

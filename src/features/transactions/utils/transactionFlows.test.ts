@@ -105,14 +105,33 @@ describe('calculateFlows', () => {
 
     const result = calculateFlows(
       [
-        makeTx({ type: 'expense', amount: 10, currency: 'EUR', mainCurrencyAmount: 12 }),
-        makeTx({ type: 'loan_given', amount: 20, currency: 'EUR', mainCurrencyAmount: 25 }),
-        makeTx({ type: 'income', amount: 100, currency: 'EUR', mainCurrencyAmount: 110 }),
+        makeTx({
+          type: 'expense',
+          amount: 10,
+          currency: 'EUR',
+          mainCurrencyAmount: 12,
+          mainCurrencyAmountCurrency: 'USD',
+        }),
+        makeTx({
+          type: 'loan_given',
+          amount: 20,
+          currency: 'EUR',
+          mainCurrencyAmount: 25,
+          mainCurrencyAmountCurrency: 'USD',
+        }),
+        makeTx({
+          type: 'income',
+          amount: 100,
+          currency: 'EUR',
+          mainCurrencyAmount: 110,
+          mainCurrencyAmountCurrency: 'USD',
+        }),
         makeTx({
           type: 'loan_payment',
           amount: 40,
           currency: 'EUR',
           mainCurrencyAmount: 45,
+          mainCurrencyAmountCurrency: 'USD',
           loanId: 1,
         }),
       ],
@@ -121,6 +140,24 @@ describe('calculateFlows', () => {
     )
 
     expect(result).toEqual({ inflows: 155, outflows: 37, net: 118 })
+  })
+
+  it('uses the recorded account currency and skips conversions with unknown currency', () => {
+    const transactions = [
+      makeTx({
+        type: 'income',
+        amount: 100,
+        currency: 'EUR',
+        accountAmount: 410,
+        accountAmountCurrency: 'PLN',
+        mainCurrencyAmount: 110,
+        mainCurrencyAmountCurrency: 'USD',
+      }),
+      makeTx({ amount: 50, currency: 'EUR', mainCurrencyAmount: 60 }),
+    ]
+    expect(calculateFlows(transactions, [], 'USD')).toEqual({ inflows: 110, outflows: 0, net: 110 })
+    expect(calculateFlows(transactions, [], 'PLN')).toEqual({ inflows: 410, outflows: 0, net: 410 })
+    expect(calculateFlows(transactions, [], 'EUR')).toEqual({ inflows: 100, outflows: 50, net: 50 })
   })
 
   it('uses the raw amount when the transaction currency is already the main currency', () => {
