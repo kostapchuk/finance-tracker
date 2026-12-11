@@ -360,6 +360,29 @@ describe('HistoryPage editing', () => {
     await expect(balanceOf(usdId)).resolves.toBe(530)
   })
 
+  it('keeps the editor open for retry when deletion fails', async () => {
+    const id = await addTx({ type: 'expense', amount: 30, categoryId: foodId })
+    await loadStore()
+    vi.spyOn(globalThis, 'confirm').mockReturnValue(true)
+    const error = new Error('delete failed')
+    vi.spyOn(transactionRepo, 'delete').mockRejectedValueOnce(error)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<HistoryPage />)
+
+    fireEvent.click(screen.getByText('Food'))
+    fireEvent.click(await screen.findByRole('button', { name: 'delete' }))
+
+    await waitFor(() => expect(log).toHaveBeenCalledWith('Failed to delete transaction:', error))
+    await expect(transactionRepo.getById(id)).resolves.toMatchObject({ amount: 30 })
+    await expect(balanceOf(usdId)).resolves.toBe(500)
+
+    fireEvent.click(screen.getByRole('button', { name: 'delete' }))
+
+    await waitFor(() => expect(screen.queryByText('Food')).not.toBeInTheDocument())
+    await expect(transactionRepo.getById(id)).resolves.toBeUndefined()
+    await expect(balanceOf(usdId)).resolves.toBe(530)
+  })
+
   it('opens the right editor for income and transfers', async () => {
     await seedMixed()
     const { unmount } = render(<HistoryPage />)

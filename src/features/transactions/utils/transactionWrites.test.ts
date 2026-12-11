@@ -106,6 +106,25 @@ describe('quick transaction writes', () => {
     await expect(accountRepo.getById(bank)).resolves.toMatchObject({ balance: 28 })
   })
 
+  it('rejects deletion of a loan transaction through the quick editor', async () => {
+    const id = await created(
+      transactionRepo.create({
+        type: 'loan_given',
+        accountId: wallet,
+        amount: 10,
+        currency: 'USD',
+        date: transfer.date,
+      })
+    )
+    await accountRepo.updateBalance(wallet, -10)
+
+    await expect(deleteQuickTransaction(id)).rejects.toThrow(
+      'Expected an income, expense, or transfer'
+    )
+    await expect(transactionRepo.getById(id)).resolves.toMatchObject({ type: 'loan_given' })
+    await expect(accountRepo.getById(wallet)).resolves.toMatchObject({ balance: 90 })
+  })
+
   it('rejects a transfer to an account deleted before saving', async () => {
     await accountRepo.delete(bank)
 
