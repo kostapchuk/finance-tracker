@@ -140,6 +140,28 @@ describe('HistoryPage list', () => {
     expect(screen.getByText('+890.00 $')).toBeInTheDocument()
   })
 
+  it('updates both summaries when the main currency changes', async () => {
+    await addTx({ type: 'expense', amount: 25, currency: 'EUR', categoryId: foodId })
+    await addTx({
+      type: 'expense',
+      amount: 60,
+      currency: 'PLN',
+      mainCurrencyAmount: 14,
+      mainCurrencyAmountCurrency: 'USD',
+      categoryId: foodId,
+    })
+    await loadStore()
+    render(<HistoryPage />)
+
+    expect(screen.getAllByText('-14.00 $')).toHaveLength(3)
+
+    await act(() => useAppStore.getState().setMainCurrency('EUR'))
+
+    expect(screen.getAllByText('-25.00 €')).toHaveLength(3)
+    expect(screen.queryByText('14.00 €')).not.toBeInTheDocument()
+    expect(screen.getByText('60.00 zł')).toBeInTheDocument()
+  })
+
   it('filters by type pills', async () => {
     await seedMixed()
     render(<HistoryPage />)
@@ -310,6 +332,7 @@ describe('HistoryPage list', () => {
       accountId: plnId,
       categoryId: foodId,
       mainCurrencyAmount: 10,
+      mainCurrencyAmountCurrency: 'USD',
     })
     await loadStore()
     render(<HistoryPage />)

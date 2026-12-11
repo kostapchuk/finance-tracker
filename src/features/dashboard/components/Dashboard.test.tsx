@@ -115,6 +115,7 @@ beforeEach(async () => {
     amount: 9,
     currency: 'EUR',
     mainCurrencyAmount: 10,
+    mainCurrencyAmountCurrency: 'USD',
     date: now,
     categoryId: food.id,
     accountId: wallet.id,
@@ -163,6 +164,33 @@ describe('Dashboard', () => {
     expect(screen.getByText('Wallet')).toBeInTheDocument()
     expect(screen.queryByText('Hidden')).not.toBeInTheDocument()
     expect(screen.queryByText('Debt')).not.toBeInTheDocument()
+  })
+
+  it('recalculates main currency totals and excludes loan transactions', async () => {
+    const expense = useAppStore.getState().transactions.find((t) => t.currency === 'EUR')!
+    const { categoryId, currency, date } = expense
+    await transactionRepo.create({ type: 'expense', categoryId, currency, date, amount: 25 })
+    for (const type of ['loan_given', 'loan_received', 'loan_payment'] as const) {
+      await transactionRepo.create({
+        categoryId,
+        date,
+        type,
+        currency: 'USD',
+        amount: 300,
+        incomeSourceId: salary.id,
+      })
+    }
+    await useAppStore.getState().refreshTransactions()
+    render(<Dashboard />)
+
+    expect(screen.getAllByText('50.00 $')).toHaveLength(2)
+    expect(screen.getAllByText('1,000.00 $')).toHaveLength(2)
+
+    await act(() => useAppStore.getState().setMainCurrency('EUR'))
+
+    expect(screen.getAllByText('34.00 €')).toHaveLength(2)
+    expect(screen.getByText('0.00 €')).toBeInTheDocument()
+    expect(screen.getByText('1,000.00 $')).toBeInTheDocument()
   })
 
   it('collapses sections and remembers the income preference', () => {

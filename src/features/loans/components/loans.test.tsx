@@ -116,6 +116,7 @@ describe('LoansPage', () => {
       currency: 'EUR',
       comment: 'loanFrom Bank',
       mainCurrencyAmount: 100,
+      mainCurrencyAmountCurrency: 'USD',
     })
   })
 
@@ -205,6 +206,7 @@ describe('LoanForm', () => {
           amount: 430,
           currency: 'PLN',
           mainCurrencyAmount: 110,
+          mainCurrencyAmountCurrency: 'USD',
           date: new Date(),
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -306,6 +308,7 @@ describe('PaymentDialog', () => {
       currency: 'PLN',
       loanCurrencyAmount: 20,
       mainCurrencyAmount: 22,
+      mainCurrencyAmountCurrency: 'USD',
       comment: 'paymentMadeTo Alice',
     })
   })

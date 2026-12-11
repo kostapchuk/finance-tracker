@@ -12,7 +12,7 @@ import { useResetOnChange } from '@/hooks/useResetOnChange'
 import { useAppStore } from '@/store/useAppStore'
 import { trackEvent } from '@/utils/analytics'
 import { cn } from '@/utils/cn'
-import { getCurrencySymbol, formatCurrency } from '@/utils/currency'
+import { getCurrencySymbol, formatCurrency, getTransactionAmountInCurrency } from '@/utils/currency'
 import { getStartOfMonth, getEndOfMonth } from '@/utils/date'
 
 export type TransactionMode =
@@ -226,17 +226,16 @@ export function QuickTransactionModal({
   }, [])
 
   // Pre-populate form when editing
-  useResetOnChange([editTransaction], () => {
+  useResetOnChange([editTransaction, mainCurrency], () => {
     if (editTransaction) {
       setAmount(editTransaction.amount.toString())
       setDate(new Date(editTransaction.date).toISOString().split('T')[0])
       setComment(editTransaction.comment || '')
-      if (editTransaction.mainCurrencyAmount != undefined) {
-        setTargetAmount(editTransaction.mainCurrencyAmount.toString())
-      }
-      if (editTransaction.toAmount != undefined) {
-        setTargetAmount(editTransaction.toAmount.toString())
-      }
+      setTargetAmount(
+        (
+          editTransaction.toAmount ?? getTransactionAmountInCurrency(editTransaction, mainCurrency)
+        )?.toString() ?? ''
+      )
     }
   })
 
@@ -277,8 +276,8 @@ export function QuickTransactionModal({
           new Date(t.date) >= startOfMonth &&
           new Date(t.date) <= endOfMonth
       )
-      .reduce((sum, t) => sum + (t.mainCurrencyAmount ?? t.amount), 0)
-  }, [mode.type, selectedCategoryId, transactions, selectedMonth])
+      .reduce((sum, t) => sum + (getTransactionAmountInCurrency(t, mainCurrency) ?? 0), 0)
+  }, [mode.type, selectedCategoryId, transactions, selectedMonth, mainCurrency])
 
   // Calculate monthly total for selected income source
   const sourceMonthlyTotal = useMemo(() => {
@@ -492,11 +491,14 @@ export function QuickTransactionModal({
             amount: sourceAmount, // source currency amount for display
             currency: incomeSource.currency, // income source currency
             accountAmount: needsAccountConversion ? balanceAmount : undefined,
+            accountAmountCurrency: needsAccountConversion ? account.currency : undefined,
             date: new Date(date),
             comment: comment || undefined,
             accountId: selectedAccountId,
             incomeSourceId: incomeSource.id,
             mainCurrencyAmount: storedMainCurrencyAmount,
+            mainCurrencyAmountCurrency:
+              storedMainCurrencyAmount == undefined ? undefined : mainCurrency,
           }
         } else {
           // Expense handling:
@@ -517,6 +519,8 @@ export function QuickTransactionModal({
             accountId: selectedAccountId,
             categoryId: expenseCategory.id,
             mainCurrencyAmount: storedMainCurrencyAmount,
+            mainCurrencyAmountCurrency:
+              storedMainCurrencyAmount == undefined ? undefined : mainCurrency,
           }
         }
       }

@@ -19,7 +19,7 @@ import { MonthSelector } from '@/components/ui/MonthSelector'
 import type { Category, IncomeSource, Account, AccountType } from '@/database/types'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useAppStore } from '@/store/useAppStore'
-import { formatCurrency } from '@/utils/currency'
+import { formatCurrency, getTransactionAmountInCurrency } from '@/utils/currency'
 import { getStartOfMonth, getEndOfMonth } from '@/utils/date'
 import { getIcon } from '@/utils/icons'
 
@@ -114,19 +114,19 @@ export function Dashboard() {
     let totalIncome = 0
     for (const t of monthlyTransactions.filter((t) => t.type === 'income' && t.incomeSourceId)) {
       incomeBySource[t.incomeSourceId!] = (incomeBySource[t.incomeSourceId!] || 0) + t.amount
-      totalIncome += t.mainCurrencyAmount ?? t.amount
+      totalIncome += getTransactionAmountInCurrency(t, mainCurrency) ?? 0
     }
 
     const expensesByCategory: Record<number, number> = {}
     let totalExpenses = 0
     for (const t of monthlyTransactions.filter((t) => t.type === 'expense' && t.categoryId)) {
-      const mainAmount = t.mainCurrencyAmount ?? t.amount
+      const mainAmount = getTransactionAmountInCurrency(t, mainCurrency) ?? 0
       expensesByCategory[t.categoryId!] = (expensesByCategory[t.categoryId!] || 0) + mainAmount
       totalExpenses += mainAmount
     }
 
     return { incomeBySource, expensesByCategory, totalIncome, totalExpenses }
-  }, [transactions, selectedMonth])
+  }, [transactions, selectedMonth, mainCurrency])
 
   const navigateToHistoryWithCategory = useAppStore((state) => state.navigateToHistoryWithCategory)
   const navigateToHistoryWithAccount = useAppStore((state) => state.navigateToHistoryWithAccount)

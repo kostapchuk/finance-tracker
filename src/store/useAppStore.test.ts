@@ -70,6 +70,14 @@ describe('onboarding', () => {
 })
 
 describe('settings', () => {
+  it('keeps the first main currency change after reloading settings', async () => {
+    await useAppStore.getState().setMainCurrency('EUR')
+    await useAppStore.getState().loadAllData()
+
+    expect(useAppStore.getState().mainCurrency).toBe('EUR')
+    expect(await settingsRepo.get()).toMatchObject({ defaultCurrency: 'EUR' })
+  })
+
   it('persists the main currency and blur preference', async () => {
     await settingsRepo.create({ defaultCurrency: 'USD' })
     const store = useAppStore.getState()

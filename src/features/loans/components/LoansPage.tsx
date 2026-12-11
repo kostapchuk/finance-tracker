@@ -112,6 +112,8 @@ export function LoansPage() {
         loanId: newLoanId as number,
         accountId: data.accountId,
         mainCurrencyAmount: storedMainCurrencyAmount,
+        mainCurrencyAmountCurrency:
+          storedMainCurrencyAmount == undefined ? undefined : mainCurrency,
         comment: `${data.type === 'given' ? t('loanTo') : t('loanFrom')} ${data.personName}`,
       })) as number
 
