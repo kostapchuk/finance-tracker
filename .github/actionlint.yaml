@@ -1,0 +1,6 @@
+# GitHub Actions supports concurrency.queue; actionlint does not yet parse it.
+# https://github.com/rhysd/actionlint/issues/657
+paths:
+  '.github/workflows/{ci,deploy}.yml':
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\.'
