@@ -2,8 +2,11 @@ import { X, Calendar, MessageSquare, ArrowRight, Trash2 } from 'lucide-react'
 import { useState, useRef, useEffect, useMemo } from 'react'
 
 import { BlurredAmount } from '@/components/ui/BlurredAmount'
-import { transactionRepo } from '@/database/repositories'
 import type { Category, IncomeSource, Account, Transaction } from '@/database/types'
+import {
+  saveQuickTransaction,
+  type QuickTransactionData,
+} from '@/features/transactions/utils/transactionWrites'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useResetOnChange } from '@/hooks/useResetOnChange'
 import { useAppStore } from '@/store/useAppStore'
@@ -11,7 +14,6 @@ import { trackEvent } from '@/utils/analytics'
 import { cn } from '@/utils/cn'
 import { getCurrencySymbol, formatCurrency } from '@/utils/currency'
 import { getStartOfMonth, getEndOfMonth } from '@/utils/date'
-import { applyTransactionBalance, reverseTransactionBalance } from '@/utils/transactionBalance'
 
 export type TransactionMode =
   | { type: 'income'; source: IncomeSource; preselectedAccountId?: number }
@@ -58,7 +60,6 @@ export function QuickTransactionModal({
 }: QuickTransactionModalProps) {
   const refreshTransactions = useAppStore((state) => state.refreshTransactions)
   const refreshAccounts = useAppStore((state) => state.refreshAccounts)
-  const loans = useAppStore((state) => state.loans)
   const incomeSources = useAppStore((state) => state.incomeSources)
   const categories = useAppStore((state) => state.categories)
   const transactions = useAppStore((state) => state.transactions)
@@ -435,10 +436,7 @@ export function QuickTransactionModal({
     setIsSubmitting(true)
 
     try {
-      // If editing, first reverse the old transaction's balance effects
-      if (isEditMode && editTransaction) {
-        await reverseTransactionBalance(editTransaction, loans)
-      }
+      let transactionData: QuickTransactionData
 
       if (mode.type === 'transfer') {
         // Handle transfer between accounts - single transaction record
@@ -448,8 +446,8 @@ export function QuickTransactionModal({
           ? Number.parseFloat(targetAmount)
           : numAmount
 
-        const transactionData = {
-          type: 'transfer' as const,
+        transactionData = {
+          type: 'transfer',
           amount: numAmount,
           currency: fromAccount.currency,
           accountId: fromAccount.id,
@@ -457,20 +455,6 @@ export function QuickTransactionModal({
           toAmount: isMultiCurrencyTransfer ? numTargetAmount : undefined,
           date: new Date(date),
           comment: comment || undefined,
-        }
-
-        let transactionId: number
-        if (isEditMode && editTransaction?.id) {
-          await transactionRepo.update(editTransaction.id, transactionData)
-          transactionId = editTransaction.id
-        } else {
-          transactionId = (await transactionRepo.create(transactionData)) as number
-          trackEvent('transaction_created', { type: 'transfer' })
-        }
-
-        const savedTransaction = await transactionRepo.getById(transactionId)
-        if (savedTransaction) {
-          await applyTransactionBalance(savedTransaction, loans)
         }
       } else {
         // Handle income/expense
@@ -503,8 +487,8 @@ export function QuickTransactionModal({
             storedMainCurrencyAmount = Number.parseFloat(targetAmount) // separate field
           }
 
-          const transactionData = {
-            type: 'income' as const,
+          transactionData = {
+            type: 'income',
             amount: sourceAmount, // source currency amount for display
             currency: incomeSource.currency, // income source currency
             accountAmount: needsAccountConversion ? balanceAmount : undefined,
@@ -513,20 +497,6 @@ export function QuickTransactionModal({
             accountId: selectedAccountId,
             incomeSourceId: incomeSource.id,
             mainCurrencyAmount: storedMainCurrencyAmount,
-          }
-
-          let transactionId: number
-          if (isEditMode && editTransaction?.id) {
-            await transactionRepo.update(editTransaction.id, transactionData)
-            transactionId = editTransaction.id
-          } else {
-            transactionId = (await transactionRepo.create(transactionData)) as number
-            trackEvent('transaction_created', { type: 'income' })
-          }
-
-          const savedTransaction = await transactionRepo.getById(transactionId)
-          if (savedTransaction) {
-            await applyTransactionBalance(savedTransaction, loans)
           }
         } else {
           // Expense handling:
@@ -538,8 +508,8 @@ export function QuickTransactionModal({
             ? Number.parseFloat(targetAmount)
             : undefined
 
-          const transactionData = {
-            type: 'expense' as const,
+          transactionData = {
+            type: 'expense',
             amount: transactionAmount,
             currency: account.currency,
             date: new Date(date),
@@ -548,27 +518,15 @@ export function QuickTransactionModal({
             categoryId: expenseCategory.id,
             mainCurrencyAmount: storedMainCurrencyAmount,
           }
-
-          let transactionId: number
-          if (isEditMode && editTransaction?.id) {
-            await transactionRepo.update(editTransaction.id, transactionData)
-            transactionId = editTransaction.id
-          } else {
-            transactionId = (await transactionRepo.create(transactionData)) as number
-            trackEvent('transaction_created', { type: 'expense' })
-          }
-
-          const savedTransaction = await transactionRepo.getById(transactionId)
-          if (savedTransaction) {
-            await applyTransactionBalance(savedTransaction, loans)
-          }
         }
       }
 
-      // Refresh data
-      await Promise.all([refreshTransactions(), refreshAccounts()])
+      const editId = isEditMode ? editTransaction?.id : undefined
+      await saveQuickTransaction(transactionData, editId)
 
       onClose()
+      await Promise.all([refreshTransactions(), refreshAccounts()])
+      if (editId === undefined) trackEvent('transaction_created', { type: transactionData.type })
     } catch (error) {
       console.error('Failed to save transaction:', error)
     } finally {

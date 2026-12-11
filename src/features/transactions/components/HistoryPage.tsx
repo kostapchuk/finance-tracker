@@ -28,6 +28,7 @@ import { LoanForm, type LoanFormData } from '@/features/loans/components/LoanFor
 import { PaymentDialog } from '@/features/loans/components/PaymentDialog'
 import { getMonthDateFilter } from '@/features/transactions/utils/monthDateFilter'
 import { calculateFlows } from '@/features/transactions/utils/transactionFlows'
+import { deleteQuickTransaction } from '@/features/transactions/utils/transactionWrites'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useAppStore } from '@/store/useAppStore'
@@ -403,14 +404,13 @@ export function HistoryPage() {
     if (!transaction.id) return
     if (!confirm(t('deleteTransaction'))) return
 
-    // Close the modal first
-    handleCloseEditModal()
-
-    // Reverse the balance effects
-    await reverseTransactionBalance(transaction, loans)
-
-    await transactionRepo.delete(transaction.id)
-    await Promise.all([refreshTransactions(), refreshAccounts(), refreshLoans()])
+    try {
+      await deleteQuickTransaction(transaction.id)
+      handleCloseEditModal()
+      await Promise.all([refreshTransactions(), refreshAccounts()])
+    } catch (error) {
+      console.error('Failed to delete transaction:', error)
+    }
   }
 
   const handleEdit = (transaction: Transaction) => {
