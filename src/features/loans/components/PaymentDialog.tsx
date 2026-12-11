@@ -14,8 +14,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { loanRepo, transactionRepo } from '@/database/repositories'
 import type { Loan, Transaction } from '@/database/types'
+import { deleteLoanPayment, saveLoanPayment } from '@/features/loans/utils/loanWrites'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useResetOnChange } from '@/hooks/useResetOnChange'
 import { useAppStore } from '@/store/useAppStore'
@@ -23,14 +23,10 @@ import { trackEvent } from '@/utils/analytics'
 import {
   formatCurrency,
   getCurrencySymbol,
-  resolveMainCurrencyAmount,
   getTransactionAmountInCurrency,
+  resolveMainCurrencyAmount,
 } from '@/utils/currency'
-import {
-  applyTransactionBalance,
-  deleteLoanWithTransactions,
-  reverseTransactionBalance,
-} from '@/utils/transactionBalance'
+import { deleteLoanWithTransactions } from '@/utils/transactionBalance'
 
 function sanitizeAmount(value: string) {
   let v = value.replaceAll(',', '.').replaceAll(/[^0-9.]/g, '')
@@ -157,49 +153,24 @@ export function PaymentDialog({ loan, open, onClose, editTransaction }: PaymentD
 
     setIsLoading(true)
     try {
-      let transactionId: number
-
-      if (isEditMode && editTransaction?.id) {
-        await reverseTransactionBalance(editTransaction, [loan])
-
-        transactionId = editTransaction.id
-        await transactionRepo.update(transactionId, {
+      const updatedLoan = await saveLoanPayment(
+        loan.id,
+        {
           amount: acctAmount,
           currency: selectedAccount?.currency || loan.currency,
           accountId: acctId,
           loanCurrencyAmount: paymentAmount,
           mainCurrencyAmount: storedMainCurrencyAmount,
           mainCurrencyAmountCurrency:
-            storedMainCurrencyAmount == undefined ? undefined : mainCurrency,
+            storedMainCurrencyAmount === undefined ? undefined : mainCurrency,
           comment:
             comment ||
             `${loan.type === 'given' ? t('paymentReceivedFrom') : t('paymentMadeTo')} ${loan.personName}`,
-        })
-      } else {
-        transactionId = (await transactionRepo.create({
-          type: 'loan_payment',
-          amount: acctAmount,
-          currency: selectedAccount?.currency || loan.currency,
-          date: new Date(),
-          loanId: loan.id,
-          accountId: acctId,
-          loanCurrencyAmount: paymentAmount,
-          mainCurrencyAmount: storedMainCurrencyAmount,
-          mainCurrencyAmountCurrency:
-            storedMainCurrencyAmount == undefined ? undefined : mainCurrency,
-          comment:
-            comment ||
-            `${loan.type === 'given' ? t('paymentReceivedFrom') : t('paymentMadeTo')} ${loan.personName}`,
-        })) as number
-      }
-
-      const savedTransaction = await transactionRepo.getById(transactionId)
-      if (savedTransaction) {
-        await applyTransactionBalance(savedTransaction, [loan])
-      }
+        },
+        editTransaction?.id
+      )
 
       if (!isEditMode) trackEvent('loan_payment_recorded', { type: loan.type })
-      const updatedLoan = await loanRepo.getById(loan.id)
       if (loan.status !== 'fully_paid' && updatedLoan?.status === 'fully_paid') {
         trackEvent('loan_fully_paid', { type: loan.type })
       }
@@ -227,17 +198,15 @@ export function PaymentDialog({ loan, open, onClose, editTransaction }: PaymentD
   const handleDelete = async () => {
     if (!loan?.id) return
     // When editing a payment, only that payment is removed — never the whole loan
-    const deletingPayment = isEditMode && !!editTransaction?.id
-    if (!confirm(t(deletingPayment ? 'deleteTransaction' : 'deleteLoan'))) return
+    const paymentId = editTransaction?.id
+    if (isEditMode && paymentId === undefined) return
+    if (!confirm(t(isEditMode ? 'deleteTransaction' : 'deleteLoan'))) return
 
     setIsLoading(true)
     try {
-      if (deletingPayment) {
-        await reverseTransactionBalance(editTransaction, [loan])
-        await transactionRepo.delete(editTransaction.id!)
-      } else {
-        await deleteLoanWithTransactions(loan)
-      }
+      await (paymentId === undefined
+        ? deleteLoanWithTransactions(loan)
+        : deleteLoanPayment(loan.id, paymentId))
       await Promise.all([refreshLoans(), refreshTransactions(), refreshAccounts()])
       handleClose()
     } catch (error) {

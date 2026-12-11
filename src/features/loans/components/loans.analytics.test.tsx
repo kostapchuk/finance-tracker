@@ -12,24 +12,13 @@ vi.mock('@/utils/analytics', () => ({
   trackEvent: (...args: unknown[]) => trackEventMock(...args),
 }))
 
-const loanGetByIdMock = vi.fn()
+const saveLoanPaymentMock = vi.fn()
 vi.mock('@/database/repositories', () => ({
-  loanRepo: {
-    create: vi.fn().mockResolvedValue(7),
-    update: vi.fn(),
-    getById: (...args: unknown[]) => loanGetByIdMock(...args),
-  },
-  transactionRepo: {
-    create: vi.fn().mockResolvedValue(9),
-    update: vi.fn(),
-    getById: vi.fn(() => Promise.resolve()),
-  },
+  loanRepo: { update: vi.fn() },
 }))
-
-vi.mock('@/utils/transactionBalance', () => ({
-  applyTransactionBalance: vi.fn(() => Promise.resolve()),
-  reverseTransactionBalance: vi.fn(() => Promise.resolve()),
-  deleteLoanWithTransactions: vi.fn(() => Promise.resolve()),
+vi.mock('@/features/loans/utils/loanWrites', () => ({
+  saveLoanWithTransaction: vi.fn(),
+  saveLoanPayment: (...args: unknown[]) => saveLoanPaymentMock(...args),
 }))
 
 let capturedOnSave:
@@ -85,7 +74,7 @@ const loan: Loan = {
 
 beforeEach(() => {
   trackEventMock.mockReset()
-  loanGetByIdMock.mockReset()
+  saveLoanPaymentMock.mockReset()
 })
 
 describe('LoansPage analytics', () => {
@@ -121,13 +110,13 @@ describe('PaymentDialog analytics', () => {
   }
 
   it('tracks a partial payment without marking the loan fully paid', async () => {
-    loanGetByIdMock.mockResolvedValue({ ...loan, paidAmount: 40, status: 'partially_paid' })
+    saveLoanPaymentMock.mockResolvedValue({ ...loan, paidAmount: 40, status: 'partially_paid' })
     await pay('40')
     expect(trackEventMock).not.toHaveBeenCalledWith('loan_fully_paid', expect.anything())
   })
 
   it('tracks loan_fully_paid when the payment closes the loan', async () => {
-    loanGetByIdMock.mockResolvedValue({ ...loan, paidAmount: 100, status: 'fully_paid' })
+    saveLoanPaymentMock.mockResolvedValue({ ...loan, paidAmount: 100, status: 'fully_paid' })
     await pay('100')
     expect(trackEventMock).toHaveBeenCalledWith('loan_fully_paid', { type: 'given' })
   })

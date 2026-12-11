@@ -9,11 +9,16 @@ import {
 import { accountRepo, loanRepo, transactionRepo } from '@/database/repositories'
 import type { Transaction, Loan } from '@/database/types'
 
+vi.mock('@/database/db', () => ({
+  db: { transaction: (_mode: string, _tables: unknown[], action: () => Promise<void>) => action() },
+}))
+
 vi.mock('@/database/repositories', () => ({
   accountRepo: {
     updateBalance: vi.fn(),
   },
   loanRepo: {
+    getById: vi.fn(),
     recordPayment: vi.fn(),
     reversePayment: vi.fn(),
     delete: vi.fn(),
@@ -216,6 +221,7 @@ describe('deleteLoanWithTransactions', () => {
     })
     vi.mocked(transactionRepo.getByLoan).mockResolvedValue([givenTx, paymentTx])
 
+    vi.mocked(loanRepo.getById).mockResolvedValue(loan)
     await deleteLoanWithTransactions(loan)
 
     // loan_given reversal: money went out, so reverse adds it back
@@ -262,7 +268,7 @@ describe('apply and reverse are mirror images for every transaction type', () =>
         [6, 300],
       ],
     ],
-    ['loan given', { type: 'loan_given', accountId: 5 }, [[5, -100]]],
+    ['loan given', { type: 'loan_given', accountId: 5, accountAmount: 92 }, [[5, -92]]],
     ['loan received', { type: 'loan_received', accountId: 5 }, [[5, 100]]],
     ['payment on a given loan', { type: 'loan_payment', accountId: 5, loanId: 1 }, [[5, 100]]],
     [
@@ -319,7 +325,9 @@ describe('deleteLoanWithTransactions without transaction ids', () => {
       makeTransaction({ id: undefined, type: 'loan_given', accountId: 5, loanId: 9 }),
     ])
 
-    await deleteLoanWithTransactions(makeLoan({ id: 9 }))
+    const loan = makeLoan({ id: 9 })
+    vi.mocked(loanRepo.getById).mockResolvedValue(loan)
+    await deleteLoanWithTransactions(loan)
 
     expect(accountRepo.updateBalance).toHaveBeenCalledWith(5, 100)
     expect(transactionRepo.delete).not.toHaveBeenCalled()

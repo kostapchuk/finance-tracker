@@ -143,20 +143,8 @@ export const transactionRepo = {
     return db.transactions.where('date').between(startDate, endDate).reverse().toArray()
   },
 
-  async getByAccount(accountId: number) {
-    return db.transactions.where('accountId').equals(accountId).reverse().toArray()
-  },
-
-  async getByCategory(categoryId: number) {
-    return db.transactions.where('categoryId').equals(categoryId).reverse().toArray()
-  },
-
   async getByLoan(loanId: number) {
     return db.transactions.where('loanId').equals(loanId).reverse().toArray()
-  },
-
-  async getRecent(limit = 10) {
-    return db.transactions.orderBy('date').reverse().limit(limit).toArray()
   },
 
   async create(transaction: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt'>) {
@@ -188,14 +176,6 @@ export const loanRepo = {
 
   async getById(id: number) {
     return db.loans.get(id)
-  },
-
-  async getActive() {
-    return db.loans.where('status').anyOf(['active', 'partially_paid']).toArray()
-  },
-
-  async getByType(type: 'given' | 'received') {
-    return db.loans.where('type').equals(type).toArray()
   },
 
   async create(loan: Omit<Loan, 'id' | 'createdAt' | 'updatedAt'>) {

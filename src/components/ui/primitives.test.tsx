@@ -148,7 +148,7 @@ describe('CategoryTile', () => {
     )
 
     expect(screen.getByText('Food')).toBeInTheDocument()
-    expect(screen.getByText(/12\.50/)).toBeInTheDocument()
+    expect(screen.getByText(/12[.,]50/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button'))
     expect(onClick).toHaveBeenCalled()
   })

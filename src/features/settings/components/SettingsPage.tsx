@@ -162,13 +162,16 @@ export function SettingsPage() {
       const [moved] = reordered.splice(oldIndex, 1)
       reordered.splice(newIndex, 0, moved)
 
-      // Update sortOrder for all items
-      await Promise.all(
-        reordered.map((item, index) =>
-          item.id ? repo.update(item.id, { sortOrder: index }) : Promise.resolve()
+      try {
+        await Promise.all(
+          reordered.map((item, index) =>
+            item.id ? repo.update(item.id, { sortOrder: index }) : Promise.resolve()
+          )
         )
-      )
-      await refresh()
+        await refresh()
+      } catch (error) {
+        console.error('Reorder failed:', error)
+      }
     },
     []
   )
@@ -177,7 +180,7 @@ export function SettingsPage() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  const handleExportJSON = async () => {
+  const handleExportJSON = () => {
     setIsExporting(true)
     try {
       const data = buildBackupData({
@@ -336,8 +339,12 @@ export function SettingsPage() {
   ) => {
     if (!id) return
     if (!confirm(t('deleteItemConfirm').replace('%s', label))) return
-    await deleteFn(id)
-    await refresh()
+    try {
+      await deleteFn(id)
+      await refresh()
+    } catch (error) {
+      console.error('Delete failed:', error)
+    }
   }
 
   // Render management sections
@@ -355,7 +362,9 @@ export function SettingsPage() {
         <SortableManagementSection
           items={accounts}
           sensors={reorderSensors}
-          onDragEnd={(e) => handleReorder(e, accounts, accountRepo, refreshAccounts)}
+          onDragEnd={(e) => {
+            void handleReorder(e, accounts, accountRepo, refreshAccounts)
+          }}
           getColor={(account) => account.color}
           getTitle={(account) => account.name}
           getSubtitle={(account) => (
@@ -375,7 +384,7 @@ export function SettingsPage() {
               alert(t('accountUsedByLoans').replace('%s', account.name))
               return
             }
-            return handleDeleteEntity(account.name, account.id, accountRepo.delete, refreshAccounts)
+            void handleDeleteEntity(account.name, account.id, accountRepo.delete, refreshAccounts)
           }}
           emptyMessage={t('noAccountsYet')}
         />
@@ -402,16 +411,23 @@ export function SettingsPage() {
         <SortableManagementSection
           items={categories}
           sensors={reorderSensors}
-          onDragEnd={(e) => handleReorder(e, categories, categoryRepo, refreshCategories)}
+          onDragEnd={(e) => {
+            void handleReorder(e, categories, categoryRepo, refreshCategories)
+          }}
           getColor={(category) => category.color}
           getTitle={(category) => category.name}
           onEdit={(category) => {
             setEditingCategory(category)
             setCategoryFormOpen(true)
           }}
-          onDelete={(category) =>
-            handleDeleteEntity(category.name, category.id, categoryRepo.delete, refreshCategories)
-          }
+          onDelete={(category) => {
+            void handleDeleteEntity(
+              category.name,
+              category.id,
+              categoryRepo.delete,
+              refreshCategories
+            )
+          }}
           emptyMessage={t('noExpenseCategories')}
         />
         <CategoryForm
@@ -437,21 +453,23 @@ export function SettingsPage() {
         <SortableManagementSection
           items={incomeSources}
           sensors={reorderSensors}
-          onDragEnd={(e) => handleReorder(e, incomeSources, incomeSourceRepo, refreshIncomeSources)}
+          onDragEnd={(e) => {
+            void handleReorder(e, incomeSources, incomeSourceRepo, refreshIncomeSources)
+          }}
           getColor={(source) => source.color}
           getTitle={(source) => source.name}
           onEdit={(source) => {
             setEditingIncome(source)
             setIncomeFormOpen(true)
           }}
-          onDelete={(source) =>
-            handleDeleteEntity(
+          onDelete={(source) => {
+            void handleDeleteEntity(
               source.name,
               source.id,
               incomeSourceRepo.delete,
               refreshIncomeSources
             )
-          }
+          }}
           emptyMessage={t('noIncomeSources')}
         />
         <IncomeSourceForm
@@ -485,14 +503,14 @@ export function SettingsPage() {
                 setEditingCurrency(currency)
                 setCurrencyFormOpen(true)
               }}
-              onDelete={() =>
-                handleDeleteEntity(
+              onDelete={() => {
+                void handleDeleteEntity(
                   `${currency.name} (${currency.code})`,
                   currency.id,
                   customCurrencyRepo.delete,
                   refreshCustomCurrencies
                 )
-              }
+              }}
             />
           ))}
           {customCurrencies.length === 0 && (
@@ -591,7 +609,11 @@ export function SettingsPage() {
             </div>
             <CurrencySelect
               value={mainCurrency}
-              onValueChange={setMainCurrency}
+              onValueChange={(currency) => {
+                void setMainCurrency(currency).catch((error: unknown) =>
+                  console.error('Failed to save main currency:', error)
+                )
+              }}
               triggerClassName="w-25"
             />
           </div>
@@ -604,7 +626,11 @@ export function SettingsPage() {
               </div>
             </div>
             <button
-              onClick={() => setBlurFinancialFigures(!blurFinancialFigures)}
+              onClick={() => {
+                void setBlurFinancialFigures(!blurFinancialFigures).catch((error: unknown) =>
+                  console.error('Failed to save privacy setting:', error)
+                )
+              }}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                 blurFinancialFigures ? 'bg-primary' : 'bg-secondary'
               }`}
@@ -681,7 +707,9 @@ export function SettingsPage() {
               ref={fileInputRef}
               type="file"
               accept=".json"
-              onChange={handleImport}
+              onChange={(event) => {
+                void handleImport(event)
+              }}
               disabled={isImporting}
               className="hidden"
             />
@@ -742,7 +770,13 @@ export function SettingsPage() {
             <Button variant="outline" onClick={() => setDeleteModalOpen(false)}>
               {t('cancel')}
             </Button>
-            <Button variant="destructive" onClick={handleConfirmDelete} disabled={isDeleting}>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                void handleConfirmDelete()
+              }}
+              disabled={isDeleting}
+            >
               {isDeleting ? t('processing') : t('deleteAllData')}
             </Button>
           </DialogFooter>

@@ -395,9 +395,7 @@ export function QuickTransactionModal({
 
   // Get current currency symbol for display
   const getCurrentCurrency = () => {
-    if (mode.type === 'income')
-      return accounts.find((a) => a.id === selectedAccountId)?.currency || 'USD'
-    if (mode.type === 'expense')
+    if (mode.type !== 'transfer')
       return accounts.find((a) => a.id === selectedAccountId)?.currency || 'USD'
     return activeField === 'source'
       ? (selectedFromAccount ?? mode.fromAccount).currency

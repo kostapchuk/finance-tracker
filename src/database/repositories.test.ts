@@ -114,7 +114,7 @@ describe('categoryRepo', () => {
 })
 
 describe('transactionRepo', () => {
-  it('queries by date, account, category and loan, newest first', async () => {
+  it('queries by date and loan, newest first', async () => {
     const jan = await created(
       transactionRepo.create(expense('2026-01-10', { accountId: 1, categoryId: 1 }))
     )
@@ -129,11 +129,7 @@ describe('transactionRepo', () => {
     expect(
       ids(await transactionRepo.getByDateRange(new Date('2026-01-01'), new Date('2026-02-28')))
     ).toEqual([feb, jan])
-    expect(ids(await transactionRepo.getByAccount(1))).toEqual([feb, jan])
-    expect(ids(await transactionRepo.getByCategory(1))).toEqual([mar, jan])
     expect(ids(await transactionRepo.getByLoan(7))).toEqual([feb])
-    expect(ids(await transactionRepo.getRecent(2))).toEqual([mar, feb])
-    await expect(transactionRepo.getRecent()).resolves.toHaveLength(3)
   })
 
   it('updates and deletes', async () => {
@@ -148,16 +144,12 @@ describe('transactionRepo', () => {
 })
 
 describe('loanRepo', () => {
-  it('filters by status and type', async () => {
-    const given = await created(loanRepo.create(loan))
-    const received = await created(
-      loanRepo.create({ ...loan, type: 'received', status: 'partially_paid' })
-    )
+  it('lists loans with every status', async () => {
+    await loanRepo.create(loan)
+    await loanRepo.create({ ...loan, type: 'received', status: 'partially_paid' })
     await loanRepo.create({ ...loan, status: 'fully_paid' })
 
     await expect(loanRepo.getAll()).resolves.toHaveLength(3)
-    expect(ids(await loanRepo.getActive()).toSorted()).toEqual([given, received])
-    expect(ids(await loanRepo.getByType('received'))).toEqual([received])
   })
 
   it('records payments and updates status', async () => {

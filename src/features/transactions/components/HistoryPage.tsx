@@ -22,10 +22,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { transactionRepo, loanRepo } from '@/database/repositories'
 import type { Transaction, TransactionType, Loan } from '@/database/types'
 import { LoanForm, type LoanFormData } from '@/features/loans/components/LoanForm'
 import { PaymentDialog } from '@/features/loans/components/PaymentDialog'
+import { saveLoanWithTransaction } from '@/features/loans/utils/loanWrites'
 import { getMonthDateFilter } from '@/features/transactions/utils/monthDateFilter'
 import { calculateFlows } from '@/features/transactions/utils/transactionFlows'
 import { deleteQuickTransaction } from '@/features/transactions/utils/transactionWrites'
@@ -39,7 +39,6 @@ import {
   getTransactionAmountInCurrency,
 } from '@/utils/currency'
 import { getStartOfMonth, getStartOfWeek } from '@/utils/date'
-import { applyTransactionBalance, reverseTransactionBalance } from '@/utils/transactionBalance'
 
 type DateFilterType =
   'all' | 'today' | 'week' | 'month' | 'last3months' | 'last6months' | 'year' | 'custom'
@@ -360,7 +359,9 @@ export function HistoryPage() {
   }, [isLoadingMore, hasMore])
 
   const { sentinelRef } = useInfiniteScroll({
-    onLoadMore: loadMore,
+    onLoadMore: () => {
+      void loadMore()
+    },
     hasMore,
     isLoading: isLoadingMore,
   })
@@ -493,60 +494,37 @@ export function HistoryPage() {
   }
 
   const handleSaveLoan = async (data: LoanFormData, isEdit: boolean, loanId?: number) => {
-    if (!isEdit || !loanId || !editingTransaction) return
+    const transactionId = editingTransaction?.id
+    if (!isEdit || !loanId || transactionId === undefined) return
 
-    // Get the old transaction to reverse its effects
-    const oldTransaction = editingTransaction
-    // The type is fixed once a loan exists: its payments' balance effects depend on it
-    const existingLoan = loans.find((l) => l.id === loanId)
-    const loanType = existingLoan?.type ?? data.type
-    // Same for currency and principal: paidAmount is in the loan's currency
-    const hasPayments = !!existingLoan && existingLoan.paidAmount > 0
-    const loanCurrency = hasPayments ? existingLoan.currency : data.currency
-    if (existingLoan && data.amount < existingLoan.paidAmount) return
-
-    // 1. Reverse old transaction's balance effect
-    await reverseTransactionBalance(oldTransaction, loans)
-
-    // 2. Update the loan record
-    await loanRepo.update(loanId, {
-      type: loanType,
-      personName: data.personName,
-      description: data.description,
-      amount: data.amount,
-      currency: loanCurrency,
-      accountId: data.accountId,
-      dueDate: data.dueDate,
-    })
-
-    // 3. Calculate new balance amount
-    const newBalanceAmount = data.accountAmount ?? data.amount
-    const account = accounts.find((a) => a.id === data.accountId)
-
+    const account = accounts.find((item) => item.id === data.accountId)
     const storedMainCurrencyAmount = resolveMainCurrencyAmount({
-      entryCurrency: loanCurrency,
+      entryCurrency: data.currency,
       accountCurrency: account?.currency,
       mainCurrency,
       entryAmount: data.amount,
       manualAmount: data.mainCurrencyAmount,
     })
-
-    // 4. Update the transaction record (type may have changed between given/received)
-    await transactionRepo.update(oldTransaction.id!, {
-      type: loanType === 'given' ? 'loan_given' : 'loan_received',
-      amount: newBalanceAmount,
-      currency: account?.currency || data.currency,
-      accountId: data.accountId,
-      mainCurrencyAmount: storedMainCurrencyAmount,
-      mainCurrencyAmountCurrency: storedMainCurrencyAmount == undefined ? undefined : mainCurrency,
-      comment: oldTransaction.comment,
-    })
-
-    // 5. Apply new balance effect
-    const savedTransaction = await transactionRepo.getById(oldTransaction.id!)
-    if (savedTransaction) {
-      await applyTransactionBalance(savedTransaction, loans)
-    }
+    await saveLoanWithTransaction(
+      {
+        type: data.type,
+        personName: data.personName,
+        description: data.description,
+        amount: data.amount,
+        currency: data.currency,
+        accountId: data.accountId,
+        dueDate: data.dueDate,
+      },
+      {
+        amount: data.accountAmount ?? data.amount,
+        currency: account?.currency || data.currency,
+        accountId: data.accountId,
+        mainCurrencyAmount: storedMainCurrencyAmount,
+        mainCurrencyAmountCurrency:
+          storedMainCurrencyAmount === undefined ? undefined : mainCurrency,
+      },
+      { loanId, transactionId }
+    )
 
     // Refresh all data
     await Promise.all([refreshTransactions(), refreshAccounts(), refreshLoans()])
@@ -994,7 +972,9 @@ export function HistoryPage() {
           preselectedAccountId={editingTransaction.accountId}
           editTransaction={editingTransaction}
           disableAutoFocus
-          onDelete={handleDelete}
+          onDelete={(transaction) => {
+            void handleDelete(transaction)
+          }}
           onClose={handleCloseEditModal}
         />
       )}

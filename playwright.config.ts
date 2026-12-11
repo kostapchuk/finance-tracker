@@ -11,7 +11,8 @@ export default defineConfig({
     ? [['html', { open: 'never' }], ['junit', { outputFile: 'reports/e2e.junit.xml' }]]
     : [['html', { open: 'never' }]],
   use: {
-    baseURL: process.env.CI ? 'http://localhost:4173' : 'http://localhost:5173',
+    baseURL: 'http://localhost:4173',
+    locale: 'en-US',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
@@ -23,8 +24,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: process.env.CI ? 'npm run preview' : 'npm run dev',
-    url: process.env.CI ? 'http://localhost:4173' : 'http://localhost:5173',
+    command: process.env.CI ? 'npm run preview' : 'npm run build && npm run preview',
+    url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
   },
 });

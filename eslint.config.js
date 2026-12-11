@@ -10,9 +10,10 @@ import { plugin as shadcn } from '@shadcn/lint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage', 'playwright-report', 'e2e']),
+  globalIgnores(['dist', 'coverage', 'playwright-report']),
   {
     files: ['**/*.{ts,tsx}'],
+    ignores: ['e2e/**'],
     extends: [
       js.configs.recommended,
       tseslint.configs.recommended,
@@ -76,6 +77,26 @@ export default defineConfig([
           allowExportNames: ['useServiceWorker'],
         },
       ],
+    },
+  },
+  {
+    files: ['e2e/**/*.ts'],
+    extends: [tseslint.configs.recommended],
+  },
+  {
+    files: [
+      'src/database/{db,repositories}.ts',
+      'src/features/{loans,transactions}/utils/*Writes.ts',
+      'src/features/transactions/components/HistoryPage.tsx',
+      'src/features/import/{components,utils}/**/*.{ts,tsx}',
+      'src/features/settings/components/SettingsPage.tsx',
+      'src/utils/transactionBalance.ts',
+    ],
+    ignores: ['**/*.test.{ts,tsx}'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
     },
   },
   {

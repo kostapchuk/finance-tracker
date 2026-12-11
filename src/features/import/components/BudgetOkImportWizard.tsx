@@ -244,12 +244,11 @@ export function BudgetOkImportWizard({
         accounts,
       })
 
-      setImportResult(result)
-
       if (result.success) {
         // Refresh all data after successful import
         await loadAllData()
       }
+      setImportResult(result)
     } catch (error) {
       setImportResult({
         success: false,
@@ -308,7 +307,9 @@ export function BudgetOkImportWizard({
         <div className="flex-1 overflow-hidden">
           {step === 1 && (
             <ImportFileUpload
-              onFileSelect={handleFileSelect}
+              onFileSelect={(file) => {
+                void handleFileSelect(file)
+              }}
               error={fileError}
               setError={setFileError}
             />
@@ -361,7 +362,9 @@ export function BudgetOkImportWizard({
               data={parsedData}
               isImporting={isImporting}
               importResult={importResult}
-              onImport={handleImport}
+              onImport={() => {
+                void handleImport()
+              }}
               onBack={() => setStep(5)}
               onClose={handleClose}
             />
