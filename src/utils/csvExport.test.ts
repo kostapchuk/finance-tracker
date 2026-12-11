@@ -220,6 +220,7 @@ describe('buildTransactionsCsv', () => {
           currency: 'EUR',
           accountId: 1,
           accountAmount: 110,
+          accountAmountCurrency: 'USD',
           incomeSourceId: 7,
         }),
       ]),
@@ -235,7 +236,12 @@ describe('buildTransactionsCsv', () => {
   it('prefers stored mainCurrencyAmount and leaves it empty when unknown', () => {
     const csv = buildTransactionsCsv(
       data([
-        tx({ currency: 'EUR', accountId: 2, mainCurrencyAmount: 11 }),
+        tx({
+          currency: 'EUR',
+          accountId: 2,
+          mainCurrencyAmount: 11,
+          mainCurrencyAmountCurrency: 'USD',
+        }),
         tx({ currency: 'EUR', accountId: 2 }),
       ]),
       labels,

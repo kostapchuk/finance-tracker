@@ -28,11 +28,16 @@ import { LoanForm, type LoanFormData } from '@/features/loans/components/LoanFor
 import { PaymentDialog } from '@/features/loans/components/PaymentDialog'
 import { getMonthDateFilter } from '@/features/transactions/utils/monthDateFilter'
 import { calculateFlows } from '@/features/transactions/utils/transactionFlows'
+import { deleteQuickTransaction } from '@/features/transactions/utils/transactionWrites'
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/utils/cn'
-import { formatCurrency, resolveMainCurrencyAmount } from '@/utils/currency'
+import {
+  formatCurrency,
+  resolveMainCurrencyAmount,
+  getTransactionAmountInCurrency,
+} from '@/utils/currency'
 import { getStartOfMonth, getStartOfWeek } from '@/utils/date'
 import { applyTransactionBalance, reverseTransactionBalance } from '@/utils/transactionBalance'
 
@@ -403,14 +408,13 @@ export function HistoryPage() {
     if (!transaction.id) return
     if (!confirm(t('deleteTransaction'))) return
 
-    // Close the modal first
-    handleCloseEditModal()
-
-    // Reverse the balance effects
-    await reverseTransactionBalance(transaction, loans)
-
-    await transactionRepo.delete(transaction.id)
-    await Promise.all([refreshTransactions(), refreshAccounts(), refreshLoans()])
+    try {
+      await deleteQuickTransaction(transaction.id)
+      handleCloseEditModal()
+      await Promise.all([refreshTransactions(), refreshAccounts()])
+    } catch (error) {
+      console.error('Failed to delete transaction:', error)
+    }
   }
 
   const handleEdit = (transaction: Transaction) => {
@@ -534,6 +538,7 @@ export function HistoryPage() {
       currency: account?.currency || data.currency,
       accountId: data.accountId,
       mainCurrencyAmount: storedMainCurrencyAmount,
+      mainCurrencyAmountCurrency: storedMainCurrencyAmount == undefined ? undefined : mainCurrency,
       comment: oldTransaction.comment,
     })
 
@@ -841,6 +846,7 @@ export function HistoryPage() {
                   {txs.map((transaction) => {
                     const config = typeConfig[transaction.type]
                     const Icon = config.icon
+                    const mainAmount = getTransactionAmountInCurrency(transaction, mainCurrency)
                     return (
                       <button
                         type="button"
@@ -941,18 +947,17 @@ export function HistoryPage() {
                                   transaction.type === 'income' ? 'text-success' : 'text-foreground'
                                 )}
                               >
-                                {transaction.mainCurrencyAmount == undefined
+                                {mainAmount == undefined
                                   ? formatCurrency(transaction.amount, transaction.currency)
-                                  : formatCurrency(transaction.mainCurrencyAmount, mainCurrency)}
+                                  : formatCurrency(mainAmount, mainCurrency)}
                               </BlurredAmount>
-                              {transaction.mainCurrencyAmount != undefined &&
-                                transaction.currency !== mainCurrency && (
-                                  <p className="text-xs text-muted-foreground">
-                                    <BlurredAmount className="tabular-nums">
-                                      {formatCurrency(transaction.amount, transaction.currency)}
-                                    </BlurredAmount>
-                                  </p>
-                                )}
+                              {mainAmount != undefined && transaction.currency !== mainCurrency && (
+                                <p className="text-xs text-muted-foreground">
+                                  <BlurredAmount className="tabular-nums">
+                                    {formatCurrency(transaction.amount, transaction.currency)}
+                                  </BlurredAmount>
+                                </p>
+                              )}
                             </>
                           )}
                         </div>

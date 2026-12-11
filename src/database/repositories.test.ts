@@ -231,7 +231,7 @@ describe('loanRepo', () => {
 describe('settingsRepo', () => {
   it('returns undefined and skips updates when nothing is stored', async () => {
     await expect(settingsRepo.get()).resolves.toBeUndefined()
-    await expect(settingsRepo.update({ defaultCurrency: 'EUR' })).resolves.toBeUndefined()
+    await expect(settingsRepo.update({ blurFinancialFigures: true })).resolves.toBeUndefined()
   })
 
   it('creates and updates the single settings row', async () => {

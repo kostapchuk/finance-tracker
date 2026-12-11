@@ -198,6 +198,7 @@ describe('ReportPage monthly stats', () => {
           amount: 90,
           currency: 'EUR',
           mainCurrencyAmount: 100,
+          mainCurrencyAmountCurrency: 'USD',
           incomeSourceId: 1,
         }),
         tx({ type: 'income', amount: 1000 }), // no source: not counted
@@ -219,6 +220,42 @@ describe('ReportPage monthly stats', () => {
     const names = screen.getAllByText(/^(Food|Rent|Unknown)$/).map((el) => el.textContent)
     expect(names).toEqual(['Rent', 'Food', 'Unknown'])
     expect(screen.queryByText('noTransactionDataYet')).not.toBeInTheDocument()
+  })
+
+  it('recalculates cards and charts on a currency change and excludes loan cash flows', () => {
+    const { rerender } = renderWith({
+      categories: [{ id: 1, name: 'Food', color: '#f00' }],
+      loans,
+      transactions: [
+        tx({ amount: 25, currency: 'EUR', categoryId: 1 }),
+        tx({
+          amount: 60,
+          currency: 'PLN',
+          mainCurrencyAmount: 14,
+          mainCurrencyAmountCurrency: 'USD',
+          categoryId: 1,
+        }),
+        ...(['loan_given', 'loan_received', 'loan_payment'] as const).map((type) =>
+          tx({ type, amount: 300, incomeSourceId: 1, categoryId: 1, loanId: loans[0].id })
+        ),
+      ],
+    })
+    expect(screen.getAllByText('- 14.00 $')).toHaveLength(2)
+    expect(screen.getByText('14.00 $')).toBeInTheDocument()
+    expect(screen.getByText('currentLoansStatus')).toBeInTheDocument()
+
+    mockState = { ...mockState, mainCurrency: 'EUR' }
+    rerender(<ReportPage />)
+
+    expect(screen.getAllByText('- 25.00 €')).toHaveLength(2)
+    expect(screen.getByText('25.00 €')).toBeInTheDocument()
+    expect(screen.queryByText('14.00 €')).not.toBeInTheDocument()
+
+    mockState = { ...mockState, mainCurrency: 'GBP' }
+    rerender(<ReportPage />)
+
+    expect(screen.getByText('noExpenseDataThisMonth')).toBeInTheDocument()
+    expect(screen.getByText('noTransactionDataYet')).toBeInTheDocument()
   })
 
   it('lists at most five categories', () => {

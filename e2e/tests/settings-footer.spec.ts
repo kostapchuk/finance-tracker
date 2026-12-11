@@ -5,7 +5,7 @@ test.describe('Settings footer', () => {
     await setupCleanState();
     await settingsPage.navigateTo('settings');
 
-    await expect(page.getByText(/Finance Tracker v/)).toBeVisible();
+    await expect(page.getByText(/Finance Tracker (?:v\d+\.\d+\.\d+|build-\d+)/)).toBeVisible();
     await expect(page.getByRole('link', { name: /source code|исходный код/i })).toHaveCount(0);
     await expect(page.locator('a[href*="github.com"]')).toHaveCount(0);
   });

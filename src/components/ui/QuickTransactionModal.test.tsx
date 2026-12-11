@@ -5,25 +5,15 @@ import { QuickTransactionModal, type TransactionMode } from './QuickTransactionM
 
 import type { Account, Category, IncomeSource } from '@/database/types'
 
-const createMock = vi.fn()
-const getByIdMock = vi.fn()
+const saveMock = vi.fn()
 
-vi.mock('@/database/repositories', () => ({
-  transactionRepo: {
-    create: (...args: unknown[]) => createMock(...args),
-    update: vi.fn(),
-    getById: (...args: unknown[]) => getByIdMock(...args),
-  },
+vi.mock('@/features/transactions/utils/transactionWrites', () => ({
+  saveQuickTransaction: (...args: unknown[]) => saveMock(...args),
 }))
 
 const trackEventMock = vi.fn()
 vi.mock('@/utils/analytics', () => ({
   trackEvent: (...args: unknown[]) => trackEventMock(...args),
-}))
-
-vi.mock('@/utils/transactionBalance', () => ({
-  applyTransactionBalance: vi.fn().mockImplementation(() => Promise.resolve()),
-  reverseTransactionBalance: vi.fn().mockImplementation(() => Promise.resolve()),
 }))
 
 vi.mock('@/hooks/useLanguage', () => ({
@@ -85,8 +75,7 @@ function openOverlay(container: HTMLElement) {
 
 describe('QuickTransactionModal transfer account pickers', () => {
   beforeEach(() => {
-    createMock.mockReset().mockResolvedValue(99)
-    getByIdMock.mockReset().mockImplementation(() => Promise.resolve())
+    saveMock.mockReset().mockImplementation(async () => {})
   })
 
   it('lets the user pick a different "from" account from the header', () => {
@@ -161,18 +150,18 @@ describe('QuickTransactionModal transfer account pickers', () => {
     fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '50' } })
     fireEvent.click(screen.getByRole('button', { name: 'save' }))
 
-    await vi.waitFor(() => expect(createMock).toHaveBeenCalled())
+    await vi.waitFor(() => expect(saveMock).toHaveBeenCalled())
 
-    expect(createMock).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'transfer', accountId: 3, toAccountId: 1 })
+    expect(saveMock).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'transfer', accountId: 3, toAccountId: 1 }),
+      undefined
     )
   })
 })
 
 describe('QuickTransactionModal picker scrolling', () => {
   beforeEach(() => {
-    createMock.mockReset().mockResolvedValue(99)
-    getByIdMock.mockReset().mockImplementation(() => Promise.resolve())
+    saveMock.mockReset().mockImplementation(async () => {})
   })
 
   it('does not cancel touchmove inside the account list, so a long list can scroll', () => {
@@ -220,8 +209,7 @@ describe('QuickTransactionModal picker scrolling', () => {
 
 describe('QuickTransactionModal analytics', () => {
   beforeEach(() => {
-    createMock.mockReset().mockResolvedValue(99)
-    getByIdMock.mockReset().mockImplementation(() => Promise.resolve())
+    saveMock.mockReset().mockImplementation(async () => {})
     trackEventMock.mockReset()
   })
 
@@ -241,6 +229,38 @@ describe('QuickTransactionModal analytics', () => {
     createdAt: new Date(),
     updatedAt: new Date(),
   }
+
+  it('records the currencies of both converted income amounts', async () => {
+    const incomeSource = { ...source, currency: 'EUR' }
+    const account = { ...accounts[0], currency: 'PLN' }
+    render(
+      <QuickTransactionModal
+        mode={{ type: 'income', source: incomeSource, preselectedAccountId: account.id }}
+        accounts={[account]}
+        onClose={vi.fn()}
+      />
+    )
+
+    const [entry, main, destination] = screen.getAllByPlaceholderText('0')
+    fireEvent.change(entry, { target: { value: '100' } })
+    fireEvent.change(main, { target: { value: '110' } })
+    fireEvent.change(destination, { target: { value: '420' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'save' }))
+    })
+
+    expect(saveMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 100,
+        currency: 'EUR',
+        mainCurrencyAmount: 110,
+        mainCurrencyAmountCurrency: 'USD',
+        accountAmount: 420,
+        accountAmountCurrency: 'PLN',
+      }),
+      undefined
+    )
+  })
 
   it.each<[string, TransactionMode]>([
     ['income', { type: 'income', source, preselectedAccountId: 1 }],

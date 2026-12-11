@@ -66,6 +66,7 @@ export interface Transaction {
   // Amount actually applied to accountId's balance, when it differs from `amount`
   // (e.g. multi-currency income where `amount` is in the income source's currency)
   accountAmount?: number
+  accountAmountCurrency?: string
 
   // For transfers
   toAccountId?: number
@@ -77,8 +78,9 @@ export interface Transaction {
   // (which is always denominated in the loan's currency, not the account's)
   loanCurrencyAmount?: number
 
-  // Amount in mainCurrency when account currency differs (for reporting/budgets)
+  // Converted amount and its currency at the time of recording.
   mainCurrencyAmount?: number
+  mainCurrencyAmountCurrency?: string
 
   createdAt: Date
   updatedAt: Date

@@ -6,6 +6,7 @@ import type {
   Loan,
   TransactionType,
 } from '@/database/types'
+import { getTransactionAmountInCurrency } from '@/utils/currency'
 
 export interface CsvFormat {
   delimiter: string
@@ -136,11 +137,7 @@ export function buildTransactionsCsv(
     // use `accountAmount` when the account currency differs.
     const accountAmount = tx.type === 'transfer' ? tx.amount : (tx.accountAmount ?? tx.amount)
 
-    let mainCurrencyAmount = tx.mainCurrencyAmount
-    if (mainCurrencyAmount === undefined) {
-      if (tx.currency === data.mainCurrency) mainCurrencyAmount = tx.amount
-      else if (account?.currency === data.mainCurrency) mainCurrencyAmount = accountAmount
-    }
+    const mainCurrencyAmount = getTransactionAmountInCurrency(tx, data.mainCurrency)
 
     return [
       formatCsvDate(tx.date),
@@ -149,7 +146,7 @@ export function buildTransactionsCsv(
       tx.currency,
       account?.name,
       account ? accountAmount : undefined,
-      account?.currency,
+      tx.accountAmountCurrency ?? account?.currency,
       category?.name ?? incomeSource?.name,
       toAccount?.name,
       toAccount ? (tx.toAmount ?? tx.amount) : undefined,

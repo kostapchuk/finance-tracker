@@ -1,4 +1,5 @@
 import type { Loan, Transaction } from '@/database/types'
+import { getTransactionAmountInCurrency } from '@/utils/currency'
 
 export interface TransactionFlows {
   inflows: number
@@ -12,11 +13,7 @@ export interface TransactionFlows {
  * count as outflows. A loan payment follows its loan: repayment of a given
  * loan is an inflow, a payment on a received loan is an outflow. Payments
  * whose loan can't be found and transfers are not counted.
- *
- * A transaction only contributes if its amount is already in the main
- * currency, or it carries a converted `mainCurrencyAmount` — mixing another
- * currency's raw amount into the total would silently misrepresent it, so
- * such transactions are skipped rather than summed incorrectly.
+ * Transactions with no known amount in the main currency are skipped.
  */
 export function calculateFlows(
   transactions: Transaction[],
@@ -27,7 +24,7 @@ export function calculateFlows(
   let outflows = 0
 
   for (const tx of transactions) {
-    const amount = tx.currency === mainCurrency ? tx.amount : tx.mainCurrencyAmount
+    const amount = getTransactionAmountInCurrency(tx, mainCurrency)
     if (amount == undefined) continue
 
     switch (tx.type) {

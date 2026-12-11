@@ -140,6 +140,28 @@ describe('HistoryPage list', () => {
     expect(screen.getByText('+890.00 $')).toBeInTheDocument()
   })
 
+  it('updates both summaries when the main currency changes', async () => {
+    await addTx({ type: 'expense', amount: 25, currency: 'EUR', categoryId: foodId })
+    await addTx({
+      type: 'expense',
+      amount: 60,
+      currency: 'PLN',
+      mainCurrencyAmount: 14,
+      mainCurrencyAmountCurrency: 'USD',
+      categoryId: foodId,
+    })
+    await loadStore()
+    render(<HistoryPage />)
+
+    expect(screen.getAllByText('-14.00 $')).toHaveLength(3)
+
+    await act(() => useAppStore.getState().setMainCurrency('EUR'))
+
+    expect(screen.getAllByText('-25.00 €')).toHaveLength(3)
+    expect(screen.queryByText('14.00 €')).not.toBeInTheDocument()
+    expect(screen.getByText('60.00 zł')).toBeInTheDocument()
+  })
+
   it('filters by type pills', async () => {
     await seedMixed()
     render(<HistoryPage />)
@@ -310,6 +332,7 @@ describe('HistoryPage list', () => {
       accountId: plnId,
       categoryId: foodId,
       mainCurrencyAmount: 10,
+      mainCurrencyAmountCurrency: 'USD',
     })
     await loadStore()
     render(<HistoryPage />)
@@ -357,6 +380,29 @@ describe('HistoryPage editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'delete' }))
 
     await waitFor(() => expect(screen.queryByText('Food')).not.toBeInTheDocument())
+    await expect(balanceOf(usdId)).resolves.toBe(530)
+  })
+
+  it('keeps the editor open for retry when deletion fails', async () => {
+    const id = await addTx({ type: 'expense', amount: 30, categoryId: foodId })
+    await loadStore()
+    vi.spyOn(globalThis, 'confirm').mockReturnValue(true)
+    const error = new Error('delete failed')
+    vi.spyOn(transactionRepo, 'delete').mockRejectedValueOnce(error)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<HistoryPage />)
+
+    fireEvent.click(screen.getByText('Food'))
+    fireEvent.click(await screen.findByRole('button', { name: 'delete' }))
+
+    await waitFor(() => expect(log).toHaveBeenCalledWith('Failed to delete transaction:', error))
+    await expect(transactionRepo.getById(id)).resolves.toMatchObject({ amount: 30 })
+    await expect(balanceOf(usdId)).resolves.toBe(500)
+
+    fireEvent.click(screen.getByRole('button', { name: 'delete' }))
+
+    await waitFor(() => expect(screen.queryByText('Food')).not.toBeInTheDocument())
+    await expect(transactionRepo.getById(id)).resolves.toBeUndefined()
     await expect(balanceOf(usdId)).resolves.toBe(530)
   })
 

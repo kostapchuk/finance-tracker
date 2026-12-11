@@ -283,14 +283,22 @@ export const settingsRepo = {
   },
 
   async update(updates: Partial<Omit<AppSettings, 'id' | 'createdAt'>>) {
-    const settings = await db.settings.toArray()
-    if (settings[0]?.id) {
-      return db.settings.update(settings[0].id, {
-        ...updates,
-        updatedAt: new Date(),
-      })
-    }
-    return
+    return db.transaction('rw', db.settings, async () => {
+      const settings = await db.settings.toCollection().first()
+      const now = new Date()
+      if (settings?.id !== undefined) {
+        return db.settings.update(settings.id, { ...updates, updatedAt: now })
+      }
+      if (updates.defaultCurrency !== undefined) {
+        await db.settings.add({
+          ...updates,
+          defaultCurrency: updates.defaultCurrency,
+          createdAt: now,
+          updatedAt: now,
+        })
+      }
+      return
+    })
   },
 }
 

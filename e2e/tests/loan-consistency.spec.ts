@@ -92,9 +92,10 @@ test.describe('Loan ledger consistency', () => {
     await expectLedgerConsistent(dbHelper, opening)
   })
 
-  test('fully paying a loan keeps the ledger consistent, and the completed loan can be deleted', async ({
+  test('a fully paid loan leaves the loans page and reappears when its payment is deleted', async ({
     page,
     loansPage,
+    historyPage,
     dbHelper,
   }) => {
     const accountId = await dbHelper.seedAccount(testAccounts.usdCash())
@@ -118,12 +119,15 @@ test.describe('Loan ledger consistency', () => {
     expect(await dbHelper.getAccountBalance(accountId)).toBe(1000)
     await expectLedgerConsistent(dbHelper, opening)
 
-    // Completed loans are still openable, and can be deleted
-    await loansPage.getCompletedLoans().first().click()
+    await expect(loansPage.getLoanByPersonName('Cleo')).toHaveCount(0)
+    await historyPage.navigateTo('history')
+    await historyPage.clickTransactionByComment('Payment received from Cleo')
     await deleteLoanFromDialog(page)
 
-    expect(await dbHelper.getAccountBalance(accountId)).toBe(1000)
-    expect(await dbHelper.getTransactionCount()).toBe(0)
+    await loansPage.navigateTo('loans')
+    await expect(loansPage.getLoanByPersonName('Cleo')).toBeVisible()
+    expect(await dbHelper.getLoanStatus(1)).toEqual({ paidAmount: 0, status: 'active' })
+    expect(await dbHelper.getAccountBalance(accountId)).toBe(700)
     await expectLedgerConsistent(dbHelper, opening)
   })
 
