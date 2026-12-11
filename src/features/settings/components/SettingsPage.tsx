@@ -711,7 +711,7 @@ export function SettingsPage() {
 
       {/* Footer */}
       <div className="px-4 py-6 text-center text-sm text-muted-foreground">
-        <p>Finance Tracker v{version}</p>
+        <p>Finance Tracker {import.meta.env.VITE_APP_VERSION || `v${version}`}</p>
         <p>{t('dataStoredLocally')}</p>
       </div>
 

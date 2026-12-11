@@ -179,14 +179,25 @@ GitHub Actions automatically runs on every push to `main`:
 | `actionlint.yml` | Workflow file changes | Lint GitHub Actions |
 | `dependabot.yml` | Weekly | Dependency updates |
 
-Pull requests run all checks but never deploy. After a merge to `main`, the Deploy workflow runs only once CI has passed for that commit.
+### Releases and production deployment
 
-### Manual Deployment
+After CI passes for a push to `main`, the Deploy workflow builds the app with Vercel
+and publishes `vercel-output.tar.gz` in GitHub Releases before deploying to production.
+The release tag `build-N` uses the CI run number and points to the tested commit.
+Settings displays the same tag. Local builds use the version from `package.json`.
+All published build archives are kept.
 
-```bash
-npm run build
-vercel --prod
-```
+To deploy a saved build, open **Actions → Deploy → Run workflow**, select `main`,
+and enter its GitHub Release tag, for example `build-142`. The workflow deploys
+the saved output directly to Vercel. Use the same steps to roll back or reapply a
+later release. If a deployment fails after the release is published, rerun the
+workflow or select that release manually. A later successful push to `main`
+will deploy a new release as usual.
+
+The workflow uses the production environment and its existing `VERCEL_TOKEN`.
+Before rolling back across an IndexedDB schema change, check whether the older
+app can open the browser's current database. Deploying a saved build leaves
+browser data and its schema as they are.
 
 ### PWA Installation
 
