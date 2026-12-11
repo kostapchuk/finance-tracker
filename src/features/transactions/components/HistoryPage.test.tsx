@@ -249,14 +249,21 @@ describe('HistoryPage list', () => {
     }
   )
 
-  it('filters by a custom date range', async () => {
+  it('filters by a single local calendar day', async () => {
+    await addTx({
+      type: 'expense',
+      amount: 10,
+      date: new Date(2020, 5, 14, 23, 59, 59, 999),
+      comment: 'previous day',
+    })
     await seedForFilters()
 
     pickDate('thisMonth', 'customRange')
-    fireEvent.change(screen.getByLabelText('from'), { target: { value: '2020-06-01' } })
-    fireEvent.change(screen.getByLabelText('to'), { target: { value: '2020-06-30' } })
+    fireEvent.change(screen.getByLabelText('from'), { target: { value: '2020-06-15' } })
+    fireEvent.change(screen.getByLabelText('to'), { target: { value: '2020-06-15' } })
 
     expect(screen.getByText(/• old/)).toBeInTheDocument()
+    expect(screen.queryByText(/• previous day/)).not.toBeInTheDocument()
     expect(screen.queryByText(/• other/)).not.toBeInTheDocument()
   })
 
