@@ -206,9 +206,7 @@ export function ReportPage() {
                 stats.monthlyExpenses === 0 ? 'text-foreground' : 'text-destructive'
               )}
             >
-              {stats.monthlyExpenses === 0
-                ? formatCurrency(0, mainCurrency)
-                : `- ${formatCurrency(stats.monthlyExpenses, mainCurrency)}`}
+              {formatCurrencyWithSign(-stats.monthlyExpenses, mainCurrency)}
             </BlurredAmount>
           </div>
         </div>
