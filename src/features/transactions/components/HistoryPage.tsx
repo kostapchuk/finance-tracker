@@ -35,6 +35,7 @@ import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/utils/cn'
 import {
   formatCurrency,
+  formatCurrencyWithSign,
   resolveMainCurrencyAmount,
   getTransactionAmountInCurrency,
 } from '@/utils/currency'
@@ -758,7 +759,7 @@ export function HistoryPage() {
               <span className="text-xs text-muted-foreground">{t('inflows')}</span>
             </div>
             <BlurredAmount className="tabular-nums text-base font-bold text-success block">
-              +{formatCurrency(periodSummary.inflows, mainCurrency)}
+              {formatCurrencyWithSign(periodSummary.inflows, mainCurrency)}
             </BlurredAmount>
           </div>
           <div className="p-3 bg-secondary/50 rounded-2xl text-center">
@@ -771,8 +772,7 @@ export function HistoryPage() {
               <span className="text-xs text-muted-foreground">{t('net')}</span>
             </div>
             <BlurredAmount className="tabular-nums text-base font-bold text-foreground block">
-              {periodSummary.net >= 0 ? '+' : '-'}
-              {formatCurrency(Math.abs(periodSummary.net), mainCurrency)}
+              {formatCurrencyWithSign(periodSummary.net, mainCurrency)}
             </BlurredAmount>
           </div>
           <div className="p-3 bg-secondary/50 rounded-2xl text-center">
@@ -781,7 +781,7 @@ export function HistoryPage() {
               <span className="text-xs text-muted-foreground">{t('outflows')}</span>
             </div>
             <BlurredAmount className="tabular-nums text-base font-bold text-destructive block">
-              -{formatCurrency(periodSummary.outflows, mainCurrency)}
+              {formatCurrencyWithSign(-periodSummary.outflows, mainCurrency)}
             </BlurredAmount>
           </div>
         </div>
@@ -808,12 +808,12 @@ export function HistoryPage() {
                   <span className="flex items-center gap-2 font-mono">
                     {groupInflows > 0 && (
                       <BlurredAmount className="tabular-nums text-success">
-                        +{formatCurrency(groupInflows, mainCurrency)}
+                        {formatCurrencyWithSign(groupInflows, mainCurrency)}
                       </BlurredAmount>
                     )}
                     {groupOutflows > 0 && (
                       <BlurredAmount className="tabular-nums text-destructive">
-                        -{formatCurrency(groupOutflows, mainCurrency)}
+                        {formatCurrencyWithSign(-groupOutflows, mainCurrency)}
                       </BlurredAmount>
                     )}
                   </span>

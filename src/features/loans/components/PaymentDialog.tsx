@@ -22,10 +22,12 @@ import { useAppStore } from '@/store/useAppStore'
 import { trackEvent } from '@/utils/analytics'
 import {
   formatCurrency,
+  formatCurrencyInput,
   getCurrencySymbol,
   getTransactionAmountInCurrency,
   resolveMainCurrencyAmount,
 } from '@/utils/currency'
+import { roundCurrencyAmount } from '@/utils/money'
 import { deleteLoanWithTransactions } from '@/utils/transactionBalance'
 
 function sanitizeAmount(value: string) {
@@ -76,10 +78,18 @@ export function PaymentDialog({ loan, open, onClose, editTransaction }: PaymentD
   useResetOnChange([open, editTransaction, loan, mainCurrency], () => {
     if (open) {
       if (editTransaction) {
-        setAmount((editTransaction.loanCurrencyAmount ?? editTransaction.amount).toString())
-        setAccountAmount(editTransaction.amount.toString())
+        setAmount(
+          formatCurrencyInput(
+            editTransaction.loanCurrencyAmount ?? editTransaction.amount,
+            loan?.currency ?? editTransaction.currency
+          )
+        )
+        setAccountAmount(formatCurrencyInput(editTransaction.amount, editTransaction.currency))
         setMainCurrencyAmount(
-          getTransactionAmountInCurrency(editTransaction, mainCurrency)?.toString() ?? ''
+          formatCurrencyInput(
+            getTransactionAmountInCurrency(editTransaction, mainCurrency),
+            mainCurrency
+          )
         )
         setComment(editTransaction.comment || '')
         setSelectedAccountId(
@@ -112,9 +122,9 @@ export function PaymentDialog({ loan, open, onClose, editTransaction }: PaymentD
     const baseRemaining = loan.amount - loan.paidAmount
     if (isEditMode && editTransaction) {
       const oldPaymentAmount = editTransaction.loanCurrencyAmount ?? editTransaction.amount
-      return baseRemaining + oldPaymentAmount
+      return roundCurrencyAmount(baseRemaining + oldPaymentAmount, loan.currency)
     }
-    return baseRemaining
+    return roundCurrencyAmount(baseRemaining, loan.currency)
   }
 
   const effectiveRemaining = getEffectiveRemaining()
@@ -339,7 +349,7 @@ export function PaymentDialog({ loan, open, onClose, editTransaction }: PaymentD
           {!isEditMode && displayRemaining > 0 && (
             <button
               type="button"
-              onClick={() => setAmount(effectiveRemaining.toString())}
+              onClick={() => setAmount(formatCurrencyInput(effectiveRemaining, loan.currency))}
               className="w-full py-2 text-sm text-primary hover:bg-primary/10 rounded-lg transition-colors"
             >
               {t('payFullRemaining')} ({formatCurrency(effectiveRemaining, loan.currency)})

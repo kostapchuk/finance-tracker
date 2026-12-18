@@ -20,6 +20,7 @@ import { useLanguage } from '@/hooks/useLanguage'
 import { useResetOnChange } from '@/hooks/useResetOnChange'
 import { useAppStore } from '@/store/useAppStore'
 import { trackEvent } from '@/utils/analytics'
+import { formatCurrencyInput } from '@/utils/currency'
 
 interface AccountFormProps {
   account?: Account
@@ -52,18 +53,18 @@ export function AccountForm({ account, open, onClose }: AccountFormProps) {
   } = useEntityFormFields()
   const [type, setType] = useState<AccountType>('bank')
   const [currency, setCurrency] = useState(mainCurrency)
-  const [balance, setBalance] = useState('0')
+  const [balance, setBalance] = useState(() => formatCurrencyInput(0, mainCurrency))
 
   useResetOnChange([account, open, mainCurrency], () => {
     resetFields(account)
     if (account) {
       setType(account.type)
       setCurrency(account.currency)
-      setBalance(account.balance.toString())
+      setBalance(formatCurrencyInput(account.balance, account.currency))
     } else {
       setType('bank')
       setCurrency(mainCurrency)
-      setBalance('0')
+      setBalance(formatCurrencyInput(0, mainCurrency))
     }
   })
 

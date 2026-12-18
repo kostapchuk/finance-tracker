@@ -1,5 +1,6 @@
 import { db } from '@/database/db'
 import { transactionRepo } from '@/database/repositories'
+import { normalizeTransactionAmounts } from '@/database/transactionAmounts'
 import type { Transaction } from '@/database/types'
 import { applyTransactionBalance, reverseTransactionBalance } from '@/utils/transactionBalance'
 
@@ -21,8 +22,9 @@ export async function saveQuickTransaction(data: QuickTransactionData, id?: numb
     }
 
     if (id === undefined) {
-      await transactionRepo.create(data)
-      await applyTransactionBalance(data, [])
+      const transaction = await normalizeTransactionAmounts(data)
+      await transactionRepo.create(transaction)
+      await applyTransactionBalance(transaction, [])
       return
     }
 
@@ -30,8 +32,9 @@ export async function saveQuickTransaction(data: QuickTransactionData, id?: numb
     if (current?.type !== data.type) throw new Error('Transaction is no longer available to edit')
 
     await reverseTransactionBalance(current, [])
-    await transactionRepo.update(id, data)
-    await applyTransactionBalance({ ...current, ...data }, [])
+    const transaction = await normalizeTransactionAmounts({ ...current, ...data })
+    await transactionRepo.update(id, transaction)
+    await applyTransactionBalance(transaction, [])
   })
 }
 

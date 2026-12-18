@@ -426,8 +426,8 @@ test.describe('History Page - Advanced Filters', () => {
     await historyPage.navigateTo('history');
 
     const dayHeader = historyPage.getDateGroups().first();
-    await expect(dayHeader).toContainText('+1,400.00');
-    await expect(dayHeader).toContainText('-250.00');
+    await expect(dayHeader).toContainText('+ 1,400.00');
+    await expect(dayHeader).toContainText('- 250.00');
   });
 
   test('should count loan repayments in the day header by loan type', async ({
@@ -461,8 +461,8 @@ test.describe('History Page - Advanced Filters', () => {
     await historyPage.navigateTo('history');
 
     const dayHeader = historyPage.getDateGroups().first();
-    await expect(dayHeader).toContainText('+120.00');
-    await expect(dayHeader).toContainText('-30.00');
+    await expect(dayHeader).toContainText('+ 120.00');
+    await expect(dayHeader).toContainText('- 30.00');
   });
 
   test('should hide the day income total when there is no income that day', async ({
@@ -485,7 +485,7 @@ test.describe('History Page - Advanced Filters', () => {
     await historyPage.navigateTo('history');
 
     const dayHeader = historyPage.getDateGroups().first();
-    await expect(dayHeader).toContainText('-75.00');
+    await expect(dayHeader).toContainText('- 75.00');
     await expect(dayHeader).not.toContainText('+');
   });
 });

@@ -220,7 +220,7 @@ describe('LoanForm', () => {
     expect(screen.getByRole('dialog', { name: 'editLoan' })).toBeInTheDocument()
     expect(screen.getByLabelText('description')).toHaveValue('trip')
     expect(screen.getByLabelText('dueDate')).toHaveValue('2026-06-01')
-    expect(screen.getByDisplayValue('430')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('430.00')).toBeInTheDocument()
     expect(screen.getByLabelText('USD (amountInMainCurrency)')).toHaveValue(110)
 
     fireEvent.click(screen.getByRole('button', { name: 'update' }))
@@ -362,7 +362,7 @@ describe('PaymentDialog', () => {
 
     expect(screen.getByLabelText('comment')).toHaveValue('first')
     expect(screen.queryByText(/payFullRemaining/)).not.toBeInTheDocument()
-    fireEvent.change(screen.getByDisplayValue('30'), { target: { value: '50' } })
+    fireEvent.change(screen.getByDisplayValue('30.00'), { target: { value: '50' } })
     fireEvent.click(screen.getByRole('button', { name: 'update' }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalled())
