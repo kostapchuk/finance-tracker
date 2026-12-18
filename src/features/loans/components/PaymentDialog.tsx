@@ -26,6 +26,7 @@ import {
   getTransactionAmountInCurrency,
   resolveMainCurrencyAmount,
 } from '@/utils/currency'
+import { roundCurrencyAmount } from '@/utils/money'
 import { deleteLoanWithTransactions } from '@/utils/transactionBalance'
 
 function sanitizeAmount(value: string) {
@@ -112,9 +113,9 @@ export function PaymentDialog({ loan, open, onClose, editTransaction }: PaymentD
     const baseRemaining = loan.amount - loan.paidAmount
     if (isEditMode && editTransaction) {
       const oldPaymentAmount = editTransaction.loanCurrencyAmount ?? editTransaction.amount
-      return baseRemaining + oldPaymentAmount
+      return roundCurrencyAmount(baseRemaining + oldPaymentAmount, loan.currency)
     }
-    return baseRemaining
+    return roundCurrencyAmount(baseRemaining, loan.currency)
   }
 
   const effectiveRemaining = getEffectiveRemaining()

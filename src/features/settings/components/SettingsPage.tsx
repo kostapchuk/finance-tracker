@@ -64,6 +64,7 @@ import {
   incomeSourceRepo,
   customCurrencyRepo,
 } from '@/database/repositories'
+import { normalizeTransactionAmounts } from '@/database/transactionAmounts'
 import type { Account, Category, IncomeSource, CustomCurrency } from '@/database/types'
 import { AccountForm } from '@/features/accounts/components/AccountForm'
 import { CategoryForm } from '@/features/categories/components/CategoryForm'
@@ -79,6 +80,7 @@ import { cn } from '@/utils/cn'
 import { buildTransactionsCsv, CSV_FORMATS } from '@/utils/csvExport'
 import { formatCurrency } from '@/utils/currency'
 import type { Language } from '@/utils/i18n'
+import { roundCurrencyAmount } from '@/utils/money'
 
 const todayIso = () => new Date().toISOString().split('T')[0]
 
@@ -285,8 +287,20 @@ export function SettingsPage() {
           await restoreTable(db.accounts, data.accounts)
           await restoreTable(db.incomeSources, data.incomeSources)
           await restoreTable(db.categories, data.categories)
-          await restoreTable(db.transactions, data.transactions)
-          await restoreTable(db.loans, data.loans)
+          await restoreTable(
+            db.loans,
+            data.loans.map((loan) => ({
+              ...loan,
+              amount: roundCurrencyAmount(loan.amount, loan.currency),
+              paidAmount: roundCurrencyAmount(loan.paidAmount, loan.currency),
+            }))
+          )
+          await restoreTable(
+            db.transactions,
+            await Promise.all(
+              data.transactions.map((transaction) => normalizeTransactionAmounts(transaction))
+            )
+          )
           await restoreTable(db.customCurrencies, data.customCurrencies)
           await restoreTable(db.appVisits, data.appVisits)
         }
