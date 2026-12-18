@@ -152,6 +152,7 @@ test.describe('Loan Management', () => {
   });
 
   test('should set due date for loan', async ({ page, loansPage, dbHelper }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
     // Seed account
     await dbHelper.seedAccount(testAccounts.usdCash());
     await dbHelper.refreshStoreData();
@@ -166,6 +167,18 @@ test.describe('Loan Management', () => {
     await loanForm.fillPersonName('Bob');
     await loanForm.fillAmount('300');
     await loanForm.setDueDate('2025-06-15');
+
+    const form = page.getByRole('dialog').locator('form');
+    const dateField = form.locator('#dueDate');
+    await expect(dateField).toHaveValue('2025-06-15');
+    const dateBox = (await dateField.boundingBox())!;
+    const formBox = (await form.boundingBox())!;
+    const descriptionBox = (await form.locator('#description').boundingBox())!;
+    expect(dateBox.y).toBeGreaterThan(descriptionBox.y + descriptionBox.height);
+    expect(dateBox.x).toBeGreaterThanOrEqual(formBox.x);
+    expect(dateBox.x + dateBox.width).toBeLessThanOrEqual(formBox.x + formBox.width);
+    expect(dateBox.x + dateBox.width).toBeLessThanOrEqual(320);
+
     await loanForm.selectAccount('USD Cash');
     await loanForm.save();
 
