@@ -3,6 +3,7 @@ import * as React from 'react'
 import { cn } from '@/utils/cn'
 
 export interface DateInputProps {
+  id?: string
   value: string
   onChange: (value: string) => void
   language: string
@@ -37,7 +38,7 @@ function formatDisplayValue(value: string, language: string): string {
  * picker via `showPicker()` (falling back to `focus()` on older browsers).
  */
 export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
-  ({ value, onChange, language, placeholder, className }, forwardedRef) => {
+  ({ id, value, onChange, language, placeholder, className }, forwardedRef) => {
     const innerRef = React.useRef<HTMLInputElement>(null)
     const displayValue = formatDisplayValue(value, language)
 
@@ -56,7 +57,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
     return (
       <div
         className={cn(
-          'relative flex h-9 w-full min-w-0 items-center rounded-md border border-input bg-background px-3 text-sm',
+          'relative flex h-9 w-full min-w-0 items-center rounded-md border border-input bg-background px-3 text-sm focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
           className
         )}
       >
@@ -64,6 +65,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
           {displayValue || placeholder}
         </span>
         <input
+          id={id}
           ref={(node) => {
             innerRef.current = node
             if (typeof forwardedRef === 'function') forwardedRef(node)
@@ -74,8 +76,8 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onClick={(e) => openPicker(e.currentTarget)}
-          aria-label={placeholder}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          aria-label={id ? undefined : placeholder}
+          className="absolute inset-0 h-full w-full min-w-0 cursor-pointer text-base opacity-0 sm:text-sm"
         />
       </div>
     )
