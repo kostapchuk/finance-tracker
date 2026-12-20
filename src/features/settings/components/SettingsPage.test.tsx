@@ -219,6 +219,8 @@ describe('SettingsPage main view', () => {
   })
 
   it('restores a JSON backup, replacing existing data', async () => {
+    const timestamp = '2026-01-01T00:00:00.000Z'
+    const dates = { createdAt: timestamp, updatedAt: timestamp }
     const backup = {
       version: 1,
       accounts: [
@@ -227,13 +229,39 @@ describe('SettingsPage main view', () => {
           name: 'Restored',
           type: 'bank',
           currency: 'EUR',
-          balance: 1,
+          balance: 1.005,
           color: '#000',
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-01T00:00:00.000Z',
+          ...dates,
         },
       ],
-      transactions: [],
+      loans: [
+        {
+          id: 12,
+          type: 'given',
+          personName: 'Al',
+          currency: 'USD',
+          amount: 25.075,
+          paidAmount: 10.075,
+          status: 'partially_paid',
+          accountId: 7,
+          ...dates,
+        },
+      ],
+      transactions: [
+        {
+          id: 19,
+          type: 'loan_payment',
+          amount: 8.005,
+          currency: 'EUR',
+          accountId: 7,
+          loanId: 12,
+          loanCurrencyAmount: 10.075,
+          mainCurrencyAmount: 10.075,
+          mainCurrencyAmountCurrency: 'USD',
+          date: timestamp,
+          ...dates,
+        },
+      ],
     }
     render(<SettingsPage />)
     const input = document.querySelector('input[accept=".json"]') as HTMLInputElement
@@ -246,6 +274,19 @@ describe('SettingsPage main view', () => {
     expect(await screen.findByText('dataImportedSuccessfully')).toBeInTheDocument()
     expect(useAppStore.getState().accounts.map((a) => a.name)).toEqual(['Restored'])
     expect(useAppStore.getState().categories).toEqual([])
+    await expect(accountRepo.getById(7)).resolves.toMatchObject({ balance: 1.01 })
+    await expect(loanRepo.getById(12)).resolves.toMatchObject({
+      accountId: 7,
+      amount: 25.08,
+      paidAmount: 10.08,
+    })
+    await expect(transactionRepo.getById(19)).resolves.toMatchObject({
+      accountId: 7,
+      loanId: 12,
+      amount: 8.01,
+      loanCurrencyAmount: 10.08,
+      mainCurrencyAmount: 10.08,
+    })
   })
 
   it('reports an invalid backup file', async () => {
