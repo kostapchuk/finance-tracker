@@ -49,6 +49,40 @@ describe('quick transaction writes', () => {
     vi.restoreAllMocks()
   })
 
+  it('saves rounded amounts for both sides of a transfer and reverses the saved amounts', async () => {
+    await saveQuickTransaction({ ...transfer, amount: 10.075, toAmount: 8.005 })
+    const [saved] = await transactionRepo.getAll()
+    expect(saved).toMatchObject({ amount: 10.08, toAmount: 8.01 })
+    await expect(accountRepo.getById(wallet)).resolves.toMatchObject({ balance: 89.92 })
+    await expect(accountRepo.getById(bank)).resolves.toMatchObject({ balance: 28.01 })
+
+    await deleteQuickTransaction(saved.id!)
+    await expect(accountRepo.getById(wallet)).resolves.toMatchObject({ balance: 100 })
+    await expect(accountRepo.getById(bank)).resolves.toMatchObject({ balance: 20 })
+  })
+
+  it.each(['EUR', undefined])(
+    'rounds a converted income using its account currency (%s) and keeps the entry precision',
+    async (accountAmountCurrency) => {
+      await saveQuickTransaction({
+        type: 'income',
+        accountId: bank,
+        amount: 0.000_123_45,
+        currency: 'BTC',
+        accountAmount: 10.075,
+        accountAmountCurrency,
+        date: transfer.date,
+      })
+
+      const [saved] = await transactionRepo.getAll()
+      expect(saved).toMatchObject({ amount: 0.000_123_45, accountAmount: 10.08 })
+      await expect(accountRepo.getById(bank)).resolves.toMatchObject({ balance: 30.08 })
+
+      await deleteQuickTransaction(saved.id!)
+      await expect(accountRepo.getById(bank)).resolves.toMatchObject({ balance: 20 })
+    }
+  )
+
   it('rolls back the new transaction and debit when the destination credit fails', async () => {
     const updateBalance = accountRepo.updateBalance
     vi.spyOn(accountRepo, 'updateBalance')

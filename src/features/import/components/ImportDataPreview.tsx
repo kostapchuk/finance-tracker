@@ -11,6 +11,7 @@ import type { BudgetOkOperationType, ParsedImportData } from '../types'
 
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/hooks/useLanguage'
+import { formatCurrency } from '@/utils/currency'
 
 const operationTypeColor: Record<BudgetOkOperationType, string> = {
   Income: 'text-success',
@@ -123,8 +124,8 @@ export function ImportDataPreview({ data, fileName, onNext, onBack }: ImportData
               {data.rows.slice(0, 5).map((row, i) => (
                 <div key={i} className="p-2 bg-secondary/30 rounded-lg font-mono text-xs">
                   <span className={operationTypeColor[row.operationType]}>{row.operationType}</span>{' '}
-                  | {row.date.toLocaleDateString()} | {row.account} → {row.category} | {row.amount}{' '}
-                  {row.currency}
+                  | {row.date.toLocaleDateString()} | {row.account} → {row.category} |{' '}
+                  {formatCurrency(row.amount, row.currency.toUpperCase())}
                 </div>
               ))}
               {data.rows.length > 5 && (

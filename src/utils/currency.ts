@@ -1,3 +1,5 @@
+import { isCryptoCurrency, MONEY_FRACTION_DIGITS, roundCurrencyAmount } from './money'
+
 import type { Transaction } from '@/database/types'
 
 export function getTransactionAmountInCurrency(
@@ -56,19 +58,25 @@ export function getAllCurrencies(): CurrencyInfo[] {
 }
 
 export function formatCurrency(amount: number, currency: string): string {
-  const allCurrencies = getAllCurrencies()
-  const currencyInfo = allCurrencies.find((c) => c.code === currency)
-  const symbol = currencyInfo?.symbol || currency
+  const symbol = getCurrencySymbol(currency)
 
   if (currency === 'BTC' || currency === 'ETH') {
     return `${amount.toFixed(8)} ${symbol}`
   }
 
-  const formattedAmount = amount.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+  const formattedAmount = roundCurrencyAmount(amount, currency).toLocaleString(undefined, {
+    minimumFractionDigits: MONEY_FRACTION_DIGITS,
+    maximumFractionDigits: isCryptoCurrency(currency) ? 20 : MONEY_FRACTION_DIGITS,
   })
-  return `${formattedAmount} ${symbol}`
+  return symbol ? `${formattedAmount} ${symbol}` : formattedAmount
+}
+
+/** Format a prefilled amount without grouping or a currency symbol so it can be edited. */
+export function formatCurrencyInput(amount: number | undefined, currency: string): string {
+  if (amount === undefined) return ''
+  return isCryptoCurrency(currency)
+    ? amount.toString()
+    : roundCurrencyAmount(amount, currency).toFixed(MONEY_FRACTION_DIGITS)
 }
 
 export function getCurrencySymbol(currency: string): string {
@@ -100,8 +108,9 @@ export function getAmountColorClass(amount: number): string {
  * Format: "- 100.00 €" or "+ 100.00 €"
  */
 export function formatCurrencyWithSign(amount: number, currency: string): string {
-  const formatted = formatCurrency(Math.abs(amount), currency)
-  const sign = getAmountSign(amount)
+  const rounded = roundCurrencyAmount(amount, currency)
+  const formatted = formatCurrency(Math.abs(rounded), currency)
+  const sign = getAmountSign(rounded)
   return sign ? `${sign} ${formatted}` : formatted
 }
 

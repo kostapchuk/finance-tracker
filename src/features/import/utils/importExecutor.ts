@@ -2,6 +2,7 @@ import type { BudgetOkRow, AccountBalanceDelta, ImportResult, SourceAccountInfo 
 
 import { db } from '@/database/db'
 import type { Transaction } from '@/database/types'
+import { roundCurrencyAmount } from '@/utils/money'
 
 interface ExecuteImportParams {
   rows: BudgetOkRow[]
@@ -96,7 +97,10 @@ function transformRowsToTransactions(
         const incomeSourceId = incomeSourceMapping.get(row.category)!
 
         // Determine which amount to use for balance update
-        const balanceAmount = determineBalanceAmount(row, accountCurrency)
+        const balanceAmount = roundCurrencyAmount(
+          determineBalanceAmount(row, accountCurrency),
+          accountCurrency
+        )
 
         transactions.push({
           type: 'income',
@@ -119,7 +123,10 @@ function transformRowsToTransactions(
         const categoryId = categoryMapping.get(row.category)!
 
         // Determine which amount to use for balance update
-        const balanceAmount = determineBalanceAmount(row, accountCurrency)
+        const balanceAmount = roundCurrencyAmount(
+          determineBalanceAmount(row, accountCurrency),
+          accountCurrency
+        )
 
         transactions.push({
           type: 'expense',
@@ -144,8 +151,14 @@ function transformRowsToTransactions(
         const toAccountCurrency = accountCurrencyMap.get(toAccountId)!
 
         // Determine amounts for source and destination
-        const fromAmount = determineBalanceAmount(row, accountCurrency)
-        const toAmount = determineToAmount(row, toAccountCurrency)
+        const fromAmount = roundCurrencyAmount(
+          determineBalanceAmount(row, accountCurrency),
+          accountCurrency
+        )
+        const toAmount = roundCurrencyAmount(
+          determineToAmount(row, toAccountCurrency),
+          toAccountCurrency
+        )
 
         transactions.push({
           type: 'transfer',
