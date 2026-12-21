@@ -11,6 +11,8 @@ import type {
   AppVisit,
 } from './types'
 
+import { roundMoney } from '@/utils/money'
+
 const db = new Dexie('FinanceTrackerDB') as Dexie & {
   accounts: EntityTable<Account, 'id'>
   incomeSources: EntityTable<IncomeSource, 'id'>
@@ -73,6 +75,21 @@ db.version(4).stores({
   settings: '++id',
   customCurrencies: '++id, code, createdAt',
   appVisits: '++id, &date',
+})
+
+function roundAccountBalance(balance: number, type: Account['type']): number {
+  return type === 'crypto' ? balance : roundMoney(balance)
+}
+
+db.accounts.hook('creating', (_id, account) => {
+  account.balance = roundAccountBalance(account.balance, account.type)
+})
+
+db.accounts.hook('updating', (changes: Partial<Account>, _id, account) => {
+  if (changes.balance === undefined && changes.type === undefined) return
+  return {
+    balance: roundAccountBalance(changes.balance ?? account.balance, changes.type ?? account.type),
+  }
 })
 
 export { db }

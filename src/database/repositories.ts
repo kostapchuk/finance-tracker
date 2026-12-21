@@ -11,6 +11,8 @@ import {
 } from './db'
 import type { LoanStatus } from './types'
 
+import { roundCurrencyAmount } from '@/utils/money'
+
 function toLocalDateKey(date: Date): string {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -182,22 +184,36 @@ export const loanRepo = {
     const now = new Date()
     return db.loans.add({
       ...loan,
+      amount: roundCurrencyAmount(loan.amount, loan.currency),
+      paidAmount: roundCurrencyAmount(loan.paidAmount, loan.currency),
       createdAt: now,
       updatedAt: now,
     })
   },
 
   async update(id: number, updates: Partial<Omit<Loan, 'id' | 'createdAt'>>) {
-    const loan = updates.amount === undefined ? undefined : await db.loans.get(id)
+    const loan =
+      updates.amount === undefined && updates.paidAmount === undefined
+        ? undefined
+        : await db.loans.get(id)
+    const currency = updates.currency ?? loan?.currency
+    const amount =
+      updates.amount === undefined ? undefined : roundCurrencyAmount(updates.amount, currency)
+    const paidAmount =
+      updates.paidAmount === undefined
+        ? undefined
+        : roundCurrencyAmount(updates.paidAmount, currency)
     // Changing the principal can move the loan across the paid threshold
     let status = updates.status
-    if (loan && status === undefined) {
-      const paid = loan.paidAmount
-      if (paid >= updates.amount!) status = 'fully_paid'
+    if (loan && amount !== undefined && status === undefined) {
+      const paid = paidAmount ?? loan.paidAmount
+      if (paid >= amount) status = 'fully_paid'
       else status = paid > 0 ? 'partially_paid' : 'active'
     }
     return db.loans.update(id, {
       ...updates,
+      ...(amount !== undefined && { amount }),
+      ...(paidAmount !== undefined && { paidAmount }),
       ...(status && { status }),
       updatedAt: new Date(),
     })
@@ -207,7 +223,7 @@ export const loanRepo = {
     const loan = await db.loans.get(id)
     if (!loan) return
 
-    const newPaidAmount = loan.paidAmount + amount
+    const newPaidAmount = roundCurrencyAmount(loan.paidAmount + amount, loan.currency)
     let status: LoanStatus = 'partially_paid'
 
     if (newPaidAmount >= loan.amount) {
@@ -225,7 +241,7 @@ export const loanRepo = {
     const loan = await db.loans.get(id)
     if (!loan) return
 
-    const newPaidAmount = Math.max(0, loan.paidAmount - amount)
+    const newPaidAmount = roundCurrencyAmount(Math.max(0, loan.paidAmount - amount), loan.currency)
     let status: LoanStatus = 'active'
 
     if (newPaidAmount > 0 && newPaidAmount < loan.amount) {

@@ -102,6 +102,13 @@ describe('executeImport', () => {
     ])
   })
 
+  it('rounds each imported operation before accumulating its balance delta', async () => {
+    await run([row({ amount: 1.005 }), row({ amount: 1.005 })])
+    const transactions = await db.transactions.toArray()
+    expect(transactions.map(({ amount }) => amount)).toEqual([1.01, 1.01])
+    await expect(balanceOf(usdId)).resolves.toBe(97.98)
+  })
+
   it('uses the secondary amount when it matches the account currency', async () => {
     await run([
       row({ account: 'Rubles', amount: 10, currency: '$', amountDop: 33, currencyDop: 'br' }),

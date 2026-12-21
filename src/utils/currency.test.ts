@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 
 import {
   formatCurrency,
+  formatCurrencyInput,
   getCurrencySymbol,
   getAmountSign,
   getAmountColorClass,
@@ -54,6 +55,14 @@ describe('currency utilities', () => {
       const result = formatCurrency(100, 'XYZ')
       expect(result).toContain('XYZ')
     })
+  })
+
+  it('uses the same cent rounding for labels and editor values', () => {
+    expect(formatCurrency(10.075, 'USD')).toMatch(/^10[.,]08 \$$/)
+    expect(formatCurrencyInput(10.075, 'USD')).toBe('10.08')
+    expect(formatCurrencyInput(10, 'USD')).toBe('10.00')
+    expect(formatCurrencyWithSign(-0.001, 'USD')).toMatch(/^0[.,]00 \$$/)
+    expect(formatCurrency(0.001_234, 'USDT')).toMatch(/^0[.,]001234 ₮$/)
   })
 
   describe('getCurrencySymbol', () => {

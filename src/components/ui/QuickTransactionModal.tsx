@@ -12,7 +12,12 @@ import { useResetOnChange } from '@/hooks/useResetOnChange'
 import { useAppStore } from '@/store/useAppStore'
 import { trackEvent } from '@/utils/analytics'
 import { cn } from '@/utils/cn'
-import { getCurrencySymbol, formatCurrency, getTransactionAmountInCurrency } from '@/utils/currency'
+import {
+  getCurrencySymbol,
+  formatCurrency,
+  formatCurrencyInput,
+  getTransactionAmountInCurrency,
+} from '@/utils/currency'
 import { getStartOfMonth, getEndOfMonth } from '@/utils/date'
 
 export type TransactionMode =
@@ -228,13 +233,27 @@ export function QuickTransactionModal({
   // Pre-populate form when editing
   useResetOnChange([editTransaction, mainCurrency], () => {
     if (editTransaction) {
-      setAmount(editTransaction.amount.toString())
+      setAmount(formatCurrencyInput(editTransaction.amount, editTransaction.currency))
       setDate(new Date(editTransaction.date).toISOString().split('T')[0])
       setComment(editTransaction.comment || '')
+      const account = accounts.find(({ id }) => id === editTransaction.accountId)
+      setAccountAmount(
+        formatCurrencyInput(
+          editTransaction.accountAmount,
+          editTransaction.accountAmountCurrency ?? account?.currency ?? editTransaction.currency
+        )
+      )
+      const destination = accounts.find((account) => account.id === editTransaction.toAccountId)
       setTargetAmount(
-        (
-          editTransaction.toAmount ?? getTransactionAmountInCurrency(editTransaction, mainCurrency)
-        )?.toString() ?? ''
+        editTransaction.toAmount === undefined
+          ? formatCurrencyInput(
+              getTransactionAmountInCurrency(editTransaction, mainCurrency),
+              mainCurrency
+            )
+          : formatCurrencyInput(
+              editTransaction.toAmount,
+              destination?.currency ?? editTransaction.currency
+            )
       )
     }
   })

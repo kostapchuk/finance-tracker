@@ -21,7 +21,7 @@ import type { Loan, LoanType, Transaction } from '@/database/types'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useResetOnChange } from '@/hooks/useResetOnChange'
 import { useAppStore } from '@/store/useAppStore'
-import { getTransactionAmountInCurrency } from '@/utils/currency'
+import { formatCurrencyInput, getTransactionAmountInCurrency } from '@/utils/currency'
 import { formatDateForInput } from '@/utils/date'
 
 export interface LoanFormData {
@@ -85,7 +85,7 @@ export function LoanForm({ loan, editTransaction, open, onClose, onSave }: LoanF
       setType(loan.type)
       setPersonName(loan.personName)
       setDescription(loan.description || '')
-      setAmount(loan.amount.toString())
+      setAmount(formatCurrencyInput(loan.amount, loan.currency))
       setCurrency(loan.currency)
       setAccountId(loan.accountId?.toString() || '')
       setDueDate(loan.dueDate ? formatDateForInput(new Date(loan.dueDate)) : '')
@@ -93,12 +93,15 @@ export function LoanForm({ loan, editTransaction, open, onClose, onSave }: LoanF
       // for loan_given/loan_received (there's no separate accountAmount field).
       setAccountAmount(
         editTransaction && editTransaction.currency !== loan.currency
-          ? editTransaction.amount.toString()
+          ? formatCurrencyInput(editTransaction.amount, editTransaction.currency)
           : ''
       )
       setMainCurrencyAmount(
         editTransaction
-          ? (getTransactionAmountInCurrency(editTransaction, mainCurrency)?.toString() ?? '')
+          ? formatCurrencyInput(
+              getTransactionAmountInCurrency(editTransaction, mainCurrency),
+              mainCurrency
+            )
           : ''
       )
     } else {
