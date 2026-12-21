@@ -12,6 +12,19 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores(['dist', 'coverage', 'playwright-report']),
   {
+    linterOptions: { noInlineConfig: true },
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [tseslint.configs.base],
+    rules: {
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        { 'ts-expect-error': true, 'ts-ignore': true, 'ts-nocheck': true },
+      ],
+    },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     ignores: ['e2e/**'],
     extends: [
@@ -113,6 +126,13 @@ export default defineConfig([
     files: ['**/components/ui/label.tsx'],
     rules: {
       'jsx-a11y/label-has-associated-control': 'off',
+    },
+  },
+  {
+    files: ['src/components/ui/dialog.tsx'],
+    rules: {
+      // The modal traps Tab on its dialog element.
+      'jsx-a11y/no-noninteractive-element-interactions': ['error', { div: ['onKeyDown'] }],
     },
   },
   {

@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
@@ -17,7 +17,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\" \"scripts/**/*.mjs\" \"landing/**/*.{html,css,mjs}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\" \"scripts/**/*.mjs\" \"landing/**/*.{html,css,mjs}\"",
+    "format:check": "node scripts/check-format-directives.mjs && prettier --check \"src/**/*.{ts,tsx,css,json}\" \"scripts/**/*.mjs\" \"landing/**/*.{html,css,mjs}\"",
     "size": "size-limit",
     "type-coverage": "type-coverage -p tsconfig.app.json --at-least 99 --strict --detail"
   },

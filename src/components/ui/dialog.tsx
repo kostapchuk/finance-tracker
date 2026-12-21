@@ -149,11 +149,12 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
 
     return (
       <div className="fixed inset-0 z-[60]">
-        {/* Backdrop - click to close */}
-        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-        <div className="fixed inset-0 bg-black/80" onClick={() => onOpenChange(false)} />
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 bg-black/80"
+          onClick={() => onOpenChange(false)}
+        />
         <div className="fixed inset-x-4 top-[50%] z-[60] translate-y-[-50%] sm:inset-x-0 sm:left-[50%] sm:translate-x-[-50%] sm:w-full sm:max-w-lg">
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
           <div
             ref={(node) => {
               dialogRef.current = node
