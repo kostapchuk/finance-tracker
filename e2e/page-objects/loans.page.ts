@@ -41,7 +41,7 @@ export class LoansPage extends BasePage {
 
   // Money given section
   getMoneyGivenSection(): Locator {
-    return this.page.locator('section').filter({ hasText: /money.*given|одолжили/i });
+    return this.page.locator('section').filter({ has: this.page.getByRole('heading', { name: /^(I lent|Дал в долг)$/i }) });
   }
 
   getMoneyGivenLoans(): Locator {
@@ -50,7 +50,7 @@ export class LoansPage extends BasePage {
 
   // Money received section
   getMoneyReceivedSection(): Locator {
-    return this.page.locator('section').filter({ hasText: /money.*received|получили/i });
+    return this.page.locator('section').filter({ has: this.page.getByRole('heading', { name: /^(I borrowed|Взял в долг)$/i }) });
   }
 
   getMoneyReceivedLoans(): Locator {

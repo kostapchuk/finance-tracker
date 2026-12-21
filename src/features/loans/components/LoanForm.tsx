@@ -200,12 +200,12 @@ export function LoanForm({ loan, editTransaction, open, onClose, onSave }: LoanF
               {/* Existing loans have transactions whose balance effect depends on the type */}
               <SelectTrigger disabled={!!loan}>
                 <SelectValue placeholder={t('selectType')}>
-                  {type === 'given' ? t('moneyILent') : t('moneyIBorrowed')}
+                  {type === 'given' ? t('moneyGiven') : t('moneyReceived')}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="given">{t('moneyILent')}</SelectItem>
-                <SelectItem value="received">{t('moneyIBorrowed')}</SelectItem>
+                <SelectItem value="given">{t('moneyGiven')}</SelectItem>
+                <SelectItem value="received">{t('moneyReceived')}</SelectItem>
               </SelectContent>
             </Select>
           </div>

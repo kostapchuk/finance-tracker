@@ -14,14 +14,14 @@ export class LoanForm {
 
   // Type selector (given/received)
   async selectType(type: 'given' | 'received'): Promise<void> {
-    const typeLabels: Record<string, string> = {
-      given: 'Given|Одолжено',
-      received: 'Received|Получено',
+    const typeLabels: Record<typeof type, RegExp> = {
+      given: /^(I lent|Дал в долг)$/i,
+      received: /^(I borrowed|Взял в долг)$/i,
     };
     // First select in the form is type
     const select = this.getDialog().locator('button.w-full.border').first();
     await select.click();
-    await this.page.locator('.z-50 .cursor-pointer').filter({ hasText: new RegExp(typeLabels[type], 'i') }).click();
+    await this.page.getByRole('option', { name: typeLabels[type] }).click();
   }
 
   // Person name
