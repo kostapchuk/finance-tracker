@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { AccountSelect } from '@/components/ui/AccountSelect'
 import { CurrencySelect } from '@/components/ui/CurrencySelect'
 import { FormDialogFooter } from '@/components/ui/FormDialogFooter'
+import { DateInput } from '@/components/ui/date-input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -192,7 +193,7 @@ export function LoanForm({ loan, editTransaction, open, onClose, onSave }: LoanF
         <DialogHeader>
           <DialogTitle>{loan ? t('editLoan') : t('addLoan')}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="min-w-0 space-y-4">
           <div className="space-y-2">
             <Label htmlFor="type">{t('type')}</Label>
             <Select value={type} onValueChange={(v) => setType(v as LoanType)}>
@@ -328,17 +329,6 @@ export function LoanForm({ loan, editTransaction, open, onClose, onSave }: LoanF
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="dueDate">{t('dueDate')}</Label>
-            <Input
-              id="dueDate"
-              type="date"
-              lang={language}
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-2">
             <Label htmlFor="description">{t('description')}</Label>
             <Textarea
               id="description"
@@ -346,6 +336,18 @@ export function LoanForm({ loan, editTransaction, open, onClose, onSave }: LoanF
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t('addNotesAboutLoan')}
               rows={2}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="dueDate">{t('dueDate')}</Label>
+            <DateInput
+              id="dueDate"
+              language={language}
+              value={dueDate}
+              onChange={setDueDate}
+              placeholder={t('selectDate')}
+              className="h-11 sm:h-10"
             />
           </div>
 
