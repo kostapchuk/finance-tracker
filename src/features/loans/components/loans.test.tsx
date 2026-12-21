@@ -99,7 +99,7 @@ describe('LoansPage', () => {
     render(<LoansPage />)
 
     fireEvent.click(screen.getByRole('button', { name: 'add' }))
-    pickAccount(screen.getByRole('button', { name: 'moneyILent' }), /moneyIBorrowed/)
+    pickAccount(screen.getByRole('button', { name: 'moneyGiven' }), /moneyReceived/)
     type('whoDidYouBorrowFrom', 'Bank')
     pickAccount(screen.getByLabelText('relatedAccount'), /Euros/)
     const [loanAmount, accountAmount] = screen.getAllByPlaceholderText('0.00')
