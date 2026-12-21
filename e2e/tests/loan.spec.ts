@@ -32,8 +32,7 @@ test.describe('Loan Management', () => {
     await loanForm.selectAccount('USD Cash');
     await loanForm.save();
 
-    // Verify loan appears in "Money Given" section
-    await expect(loansPage.getLoanByPersonName('John Doe')).toBeVisible();
+    await expect(loansPage.getMoneyGivenSection()).toContainText('John Doe');
 
     // Verify account balance decreased (money went out)
     const newBalance = await dbHelper.getAccountBalance(accountId);
@@ -69,8 +68,7 @@ test.describe('Loan Management', () => {
     await loanForm.selectAccount('USD Cash');
     await loanForm.save();
 
-    // Verify loan appears in "Money Received" section
-    await expect(loansPage.getLoanByPersonName('Jane Smith')).toBeVisible();
+    await expect(loansPage.getMoneyReceivedSection()).toContainText('Jane Smith');
 
     // Verify account balance increased (money came in)
     const newBalance = await dbHelper.getAccountBalance(accountId);

@@ -457,7 +457,7 @@ describe('HistoryPage editing', () => {
     fireEvent.click(screen.getByText('moneyGiven'))
     const dialog = within(await screen.findByRole('dialog', { name: 'editLoan' }))
 
-    expect(dialog.getByRole('button', { name: 'moneyILent' })).toBeDisabled()
+    expect(dialog.getByRole('button', { name: 'moneyGiven' })).toBeDisabled()
   })
 
   it('locks the loan currency once payments exist', async () => {
