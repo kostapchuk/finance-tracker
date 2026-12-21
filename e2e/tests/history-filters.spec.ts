@@ -169,42 +169,53 @@ test.describe('History Page - Advanced Filters', () => {
     await expect(page.locator('text=Monthly expense')).toBeVisible();
   });
 
-  test('should filter transactions by custom date range', async ({
-    page,
-    historyPage,
-    dbHelper,
-  }) => {
-    // Seed data
-    const accountId = await dbHelper.seedAccount(testAccounts.usdCash());
-    const catId = await dbHelper.seedCategory(testCategories.food());
+  test.describe('local calendar range', () => {
+    test.use({ timezoneId: 'America/Los_Angeles' });
 
-    // Seed transaction
-    await dbHelper.seedTransaction({
-      type: 'expense',
-      amount: 50,
-      currency: 'USD',
-      accountId,
-      categoryId: catId,
-      date: new Date(),
-      comment: 'Date range test',
+    test('includes both ends of a selected day and excludes adjacent days', async ({
+      page,
+      historyPage,
+      dbHelper,
+    }) => {
+      // Seed data
+      const accountId = await dbHelper.seedAccount(testAccounts.usdCash());
+      const catId = await dbHelper.seedCategory(testCategories.food());
+
+      const boundaries = [
+        ['Previous day', '2020-06-14T23:59:59.999-07:00'],
+        ['Start of day', '2020-06-15T00:00:00.000-07:00'],
+        ['End of day', '2020-06-15T23:59:59.999-07:00'],
+        ['Next day', '2020-06-16T00:00:00.000-07:00'],
+      ];
+      for (const [comment, date] of boundaries) {
+        await dbHelper.seedTransaction({
+          type: 'expense',
+          amount: 50,
+          currency: 'USD',
+          accountId,
+          categoryId: catId,
+          date: new Date(date),
+          comment,
+        });
+      }
+      await dbHelper.refreshStoreData();
+
+      // Navigate to history
+      await historyPage.navigateTo('history');
+
+      // Open filters and select "Custom Range"
+      await historyPage.toggleFilters();
+      await page.locator('button.w-full.border').filter({ hasText: /this.*month|этот.*месяц/i }).click();
+      await page.locator('.z-50 .cursor-pointer').filter({ hasText: /custom|произвольн/i }).click();
+
+      await page.locator('input[type="date"]').first().fill('2020-06-15');
+      await page.locator('input[type="date"]').last().fill('2020-06-15');
+
+      await expect(page.getByText('• Start of day')).toBeVisible();
+      await expect(page.getByText('• End of day')).toBeVisible();
+      await expect(page.getByText('• Previous day')).toHaveCount(0);
+      await expect(page.getByText('• Next day')).toHaveCount(0);
     });
-    await dbHelper.refreshStoreData();
-
-    // Navigate to history
-    await historyPage.navigateTo('history');
-
-    // Open filters and select "Custom Range"
-    await historyPage.toggleFilters();
-    await page.locator('button.w-full.border').filter({ hasText: /this.*month|этот.*месяц/i }).click();
-    await page.locator('.z-50 .cursor-pointer').filter({ hasText: /custom|произвольн/i }).click();
-
-    // Set date range to include today
-    const today = new Date().toISOString().split('T')[0];
-    await page.locator('input[type="date"]').first().fill(today);
-    await page.locator('input[type="date"]').last().fill(today);
-
-    // Should see the transaction
-    await expect(page.locator('text=Date range test')).toBeVisible();
   });
 
   test('should search transactions by comment', async ({

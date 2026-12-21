@@ -81,103 +81,17 @@ npm ci
 | `npm run test` | Run unit tests with Vitest |
 | `npm run test:watch` | Run unit tests in watch mode |
 | `npm run test:coverage` | Run unit tests with coverage report |
-| `npm run type-coverage` | Check TypeScript type coverage (90% threshold) |
+| `npm run type-coverage` | Check TypeScript type coverage |
 | `npm run preview` | Preview production build locally |
 | `npm run size` | Check gzip bundle size against `.size-limit.json` budgets (run after build) |
 | `npm run test:e2e` | Run Playwright E2E tests |
 | `npm run test:e2e:mobile` | Run E2E tests with mobile viewport |
 | `npm run test:e2e:ui` | Run E2E tests with Playwright UI |
 
-### Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| Framework | React 19 + TypeScript 5.9 |
-| Build | Vite 7 |
-| State | Zustand 5 |
-| Database | Dexie.js (IndexedDB wrapper) |
-| Styling | Tailwind CSS 4 |
-| Drag & Drop | @dnd-kit |
-| Icons | lucide-react |
-| Unit Testing | Vitest + Testing Library |
-| E2E Testing | Playwright |
-
-### Architecture
-
-```
-src/
-├── app/App.tsx              # Root component, view routing
-├── main.tsx                 # Entry point
-├── components/
-│   ├── ui/                  # Custom UI primitives (Button, Input, Select, etc.)
-│   ├── layout/              # AppShell, BottomNav
-│   ├── drag-drop/           # DraggableItem, DroppableZone
-│   └── onboarding/          # OnboardingOverlay
-├── database/
-│   ├── db.ts                # Dexie database schema
-│   ├── types.ts             # TypeScript interfaces
-│   └── repositories.ts      # CRUD operations
-├── features/
-│   ├── dashboard/           # Main drag-drop dashboard
-│   ├── transactions/        # History page with filters
-│   ├── accounts/            # Account management
-│   ├── categories/          # Category management
-│   ├── income/              # Income sources
-│   ├── loans/               # Loans/debts tracking
-│   ├── reports/             # Monthly reports
-│   └── settings/            # App settings
-├── hooks/                   # Custom React hooks
-├── store/                   # Zustand state management
-└── utils/                   # Helpers (i18n, currency, date)
-```
-
-For detailed architecture, data types, and code conventions, see [CLAUDE.md](./CLAUDE.md).
-
 ## Deployment
 
-### CI/CD Pipeline
-
-GitHub Actions automatically runs on every push to `main`:
-
-```
-┌─────────────┐   ┌──────────────┐   ┌─────────────┐   ┌─────────────┐   ┌──────────┐
-│    Lint     │   │  Unit Tests  │   │    Build    │   │  E2E Tests  │   │  Deploy  │
-│  ─────────  │   │  ──────────  │   │  ─────────  │   │  ─────────  │   │  ──────  │
-│  ESLint     │──▶│  Vitest      │──▶│  TypeScript │──▶│  Playwright │──▶│  Vercel  │
-│  Prettier   │   │  Coverage    │   │  Vite       │   │             │   │          │
-│  jsx-a11y   │   │              │   │  npm audit  │   │             │   │          │
-└─────────────┘   └──────────────┘   └─────────────┘   └─────────────┘   └──────────┘
-```
-
-#### Quality Gates
-
-| Check | Tool | Description |
-|-------|------|-------------|
-| Linting | ESLint + jsx-a11y + unicorn | Code quality, accessibility, best practices |
-| Formatting | Prettier | Consistent code style |
-| Import Order | eslint-plugin-import | Enforced import ordering |
-| Unit Tests | Vitest | Component and utility tests with 20% coverage threshold |
-| Type Check | TypeScript (strict) | Static type checking with `noImplicitReturns` |
-| Type Coverage | type-coverage | 90% type coverage requirement |
-| Security Audit | npm audit (moderate) | Dependency vulnerability scan |
-| E2E Tests | Playwright | End-to-end testing on mobile viewport |
-| CodeQL | GitHub CodeQL (security-and-quality) | Advanced security analysis |
-| Dependency Review | GitHub | License and vulnerability checks |
-| Lighthouse | Lighthouse CI | Performance (85%), accessibility (95%), PWA (70%) |
-| Scorecard | OpenSSF | Security best practices assessment |
-
-#### Workflows
-
-| Workflow | Trigger | Purpose |
-|----------|---------|---------|
-| `ci.yml` | Push/PR to main | Lint, unit tests, build, bundle size, E2E |
-| `deploy.yml` | CI succeeded on main, manual | Deploy to Vercel production |
-| `badges.yml` | Push to main, Weekly, manual | Publish README badge data to the `badges` branch |
-| `security.yml` | PR to main, Weekly | Security audits and Lighthouse |
-| `codeql.yml` | Push/PR to main, Weekly | Advanced security analysis |
-| `scorecard.yml` | Push to main, Weekly | OpenSSF security scorecard |
-| `actionlint.yml` | Workflow file changes | Lint GitHub Actions |
-| `dependabot.yml` | Weekly | Dependency updates |
+The [CI workflow](.github/workflows/ci.yml) defines the checks for pushes and pull
+requests against `main`.
 
 ### Releases and production deployment
 
@@ -212,9 +126,7 @@ Once installed, the app works offline and launches like a native application.
 ## Contributing
 
 1. Create a feature branch from `main`
-2. Make changes following code conventions in [CLAUDE.md](./CLAUDE.md)
-3. Run `npm run lint` and `npm run test:e2e` before committing
-4. Submit a pull request
+2. Submit a pull request
 
 ## License
 
