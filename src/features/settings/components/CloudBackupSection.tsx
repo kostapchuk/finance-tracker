@@ -11,6 +11,7 @@ import {
   openCloudBackupPopup,
 } from '../cloudBackup/callback'
 import { cloudBackupClient, signOutDeletedCloudAccount } from '../cloudBackup/client'
+import { useCloudBackupLanguage } from '../cloudBackup/translations'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -28,7 +29,6 @@ import {
   writeCloudSyncAnchor,
 } from '@/database/backupStorage'
 import { settingsRepo } from '@/database/repositories'
-import { useLanguage } from '@/hooks/useLanguage'
 import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/utils/cn'
 
@@ -52,7 +52,7 @@ export function CloudBackupSection({
   localImportBusy: boolean
   localDataGeneration: number
 }) {
-  const { t } = useLanguage()
+  const { t } = useCloudBackupLanguage()
   const [session, setSession] = useState<Session | undefined>()
   const [loading, setLoading] = useState(true)
 
@@ -221,7 +221,7 @@ function CloudBackupSignIn({
   disabled: boolean
   onConnect: () => void
 }) {
-  const { t } = useLanguage()
+  const { t } = useCloudBackupLanguage()
 
   return (
     <div className="space-y-3">
@@ -282,7 +282,7 @@ function CloudProtection({
   localDataGeneration: number
   onAccountDeleted: () => void
 }) {
-  const { language, t } = useLanguage()
+  const { language, t } = useCloudBackupLanguage()
   const userId = session.user.id
   const profileName: unknown = session.user.user_metadata.name
   const displayName =
@@ -586,7 +586,7 @@ function CloudImportChoices({
   onRestore: (copy: CloudBackup, headId: number) => Promise<boolean>
   disabled: boolean
 }) {
-  const { language, t } = useLanguage()
+  const { language, t } = useCloudBackupLanguage()
   const [copies, setCopies] = useState<CloudBackup[]>()
   const [selected, setSelected] = useState<CloudBackup>()
   const [restoring, setRestoring] = useState(false)
