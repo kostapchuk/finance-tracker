@@ -64,6 +64,10 @@ beforeEach(async () => {
     vi.fn(() => popup)
   )
   vi.stubGlobal('close', vi.fn())
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    value: vi.fn(),
+    configurable: true,
+  })
   api.auth.onAuthStateChange.mockImplementation((subscriber: typeof emitSession) => {
     emitSession = subscriber
     subscriber('INITIAL_SESSION', session)
@@ -174,17 +178,12 @@ describe('Telegram connection', () => {
 
   it('cleans the callback URL and closes the popup after completing the exchange', async () => {
     history.replaceState(undefined, '', '/?cloud-backup=popup&code=temporary&keep=1#error')
-    const scroll = vi.fn()
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
-      value: scroll,
-      configurable: true,
-    })
     show()
     await waitFor(() => expect(globalThis.close).toHaveBeenCalledOnce())
     expect(api.auth.initialize).toHaveBeenCalledOnce()
     expect(location.search).toBe('?keep=1')
     expect(location.hash).toBe('')
-    expect(scroll).toHaveBeenCalled()
+    expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalled()
   })
 
   it('reports callback errors without treating the browser as authenticated', async () => {
@@ -196,7 +195,7 @@ describe('Telegram connection', () => {
     api.auth.initialize.mockRejectedValueOnce(new Error('Invalid callback'))
     show()
     expect(await screen.findByRole('alert')).toHaveTextContent('cloudBackupSignInFailed')
-    expect(location.search).toBe('')
+    await waitFor(() => expect(location.search).toBe(''))
     expect(globalThis.close).not.toHaveBeenCalled()
   })
 })
