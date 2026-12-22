@@ -104,6 +104,7 @@ export interface Loan {
 export interface CloudSyncAnchor {
   userId: string
   backupId: number
+  restoredOlderCopy?: boolean
 }
 
 export interface AppSettings {

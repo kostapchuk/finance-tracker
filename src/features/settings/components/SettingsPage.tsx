@@ -45,6 +45,7 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -120,6 +121,14 @@ export function SettingsPage() {
   const [isImporting, setIsImporting] = useState(false)
   const [importError, setImportError] = useState('')
   const [importSuccess, setImportSuccess] = useState(false)
+  const [localDataGeneration, setLocalDataGeneration] = useState(0)
+  const [backupImportOpen, setBackupImportOpen] = useState(false)
+  const [cloudImportBusy, setCloudImportBusy] = useState(false)
+  const [cloudImportTarget, setCloudImportTarget] = useState<HTMLDivElement>()
+  const attachCloudImportTarget = useCallback((node: HTMLDivElement | null) => {
+    setCloudImportTarget(node ?? undefined)
+  }, [])
+  const closeBackupImport = useCallback(() => setBackupImportOpen(false), [])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Form states
@@ -257,9 +266,11 @@ export function SettingsPage() {
     try {
       const text = await file.text()
       await restoreBackupSnapshot(JSON.parse(text))
+      setLocalDataGeneration((generation) => generation + 1)
 
       await loadAllData()
       setImportSuccess(true)
+      setBackupImportOpen(false)
     } catch (error) {
       console.error('Import failed:', error)
       setImportError(error instanceof Error ? error.message : 'Import failed')
@@ -290,6 +301,7 @@ export function SettingsPage() {
         }
       )
       await loadAllData()
+      setLocalDataGeneration((generation) => generation + 1)
       setDeleteModalOpen(false)
     } catch (error) {
       console.error('Failed to clear data:', error)
@@ -614,7 +626,14 @@ export function SettingsPage() {
 
       {CloudBackupSection && (
         <Suspense>
-          <CloudBackupSection dangerZone={cloudDangerZone} />
+          <CloudBackupSection
+            dangerZone={cloudDangerZone}
+            importTarget={cloudImportTarget}
+            onImported={closeBackupImport}
+            onImportBusy={setCloudImportBusy}
+            localImportBusy={isImporting}
+            localDataGeneration={localDataGeneration}
+          />
         </Suspense>
       )}
 
@@ -670,25 +689,31 @@ export function SettingsPage() {
             <ChevronRight className="h-5 w-5 text-muted-foreground" />
           </button>
 
-          <label className="w-full flex items-center justify-between p-4 bg-secondary/50 rounded-xl cursor-pointer">
-            <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setImportError('')
+              setImportSuccess(false)
+              setBackupImportOpen(true)
+            }}
+            className="w-full flex items-center justify-between p-4 bg-secondary/50 rounded-xl"
+          >
+            <span className="flex items-center gap-3">
               <Upload className="h-5 w-5 text-muted-foreground" />
-              <span>{t('importBackup')}</span>
-            </div>
+              {t('importBackup')}
+            </span>
             <ChevronRight className="h-5 w-5 text-muted-foreground" />
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json"
-              onChange={(event) => {
-                void handleImport(event)
-              }}
-              disabled={isImporting}
-              className="hidden"
-            />
-          </label>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json"
+            onChange={(event) => void handleImport(event)}
+            disabled={isImporting}
+            className="hidden"
+          />
 
-          {importError && (
+          {importError && !backupImportOpen && (
             <div className="p-3 bg-destructive/20 text-destructive rounded-xl flex items-center gap-2">
               <AlertTriangle className="h-4 w-4" />
               {importError}
@@ -725,6 +750,38 @@ export function SettingsPage() {
         <p>Finance Tracker {import.meta.env.VITE_APP_VERSION || `v${version}`}</p>
         <p>{t('dataStoredLocally')}</p>
       </div>
+
+      <Dialog
+        open={backupImportOpen}
+        onOpenChange={(open) => {
+          if (!isImporting && !cloudImportBusy) setBackupImportOpen(open)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('importBackup')}</DialogTitle>
+            <DialogDescription>{t('cloudBackupRestoreWarning')}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full justify-start"
+              disabled={isImporting || cloudImportBusy}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload className="mr-2 h-4 w-4" />
+              {t('backupImportLocal')}
+            </Button>
+            {CloudBackupSection && <div ref={attachCloudImportTarget} />}
+            {importError && (
+              <p role="alert" className="text-sm text-destructive">
+                {importError}
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Modal */}
       <Dialog open={deleteModalOpen} onOpenChange={(open) => !open && setDeleteModalOpen(false)}>
