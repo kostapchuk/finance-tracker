@@ -1,12 +1,18 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ReportPage } from './ReportPage'
 
 import type { Account, Loan, Transaction } from '@/database/types'
 
+let mockLanguage: 'en' | 'ru' = 'en'
+
 vi.mock('@/hooks/useLanguage', () => ({
-  useLanguage: () => ({ language: 'en', setLanguage: vi.fn(), t: (key: string) => key }),
+  useLanguage: () => ({
+    language: mockLanguage,
+    setLanguage: vi.fn(),
+    t: (key: string) => (key === 'trendThroughDate' ? 'Through {date}' : key),
+  }),
 }))
 
 const accounts: Account[] = [
@@ -286,5 +292,74 @@ describe('ReportPage monthly stats', () => {
     const trend = within(screen.getByRole('region', { name: 'sixMonthTrend' }))
     expect(trend.getByText(/^- 20[.,]00 \$$/)).toBeInTheDocument()
     expect(trend.getByText('−20')).toBeInTheDocument()
+  })
+
+  it('shows the current month through today and updates the totals when a prior month is selected', () => {
+    vi.setSystemTime(new Date(2026, 11, 22, 12))
+
+    try {
+      renderWith({
+        selectedMonth: new Date(2026, 11, 1),
+        transactions: [
+          tx({ date: new Date(2026, 10, 20, 12), categoryId: 1, amount: 40 }),
+          tx({ date: new Date(2026, 11, 22, 23), type: 'income', incomeSourceId: 1, amount: 80 }),
+          tx({ date: new Date(2026, 11, 23), categoryId: 1, amount: 100 }),
+        ],
+      })
+
+      const trend = within(screen.getByRole('region', { name: 'sixMonthTrend' }))
+      const december = trend.getByRole('button', { name: 'December 2026, trendPartialMonth' })
+      expect(december).toHaveAttribute('aria-pressed', 'true')
+      expect(trend.getByText('trendPartialMonth')).toBeInTheDocument()
+      expect(trend.getByText('* Through December 22')).toBeInTheDocument()
+      expect(trend.getByText(/^\+ 80[.,]00 \$$/)).toBeInTheDocument()
+
+      const november = trend.getByRole('button', { name: 'November 2026' })
+      fireEvent.click(november)
+
+      expect(november).toHaveAttribute('aria-pressed', 'true')
+      expect(december).toHaveAttribute('aria-pressed', 'false')
+      expect(trend.queryByText('trendPartialMonth')).not.toBeInTheDocument()
+      expect(trend.getByText(/^- 40[.,]00 \$$/)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('hides the scale and amounts from the trend in privacy mode', () => {
+    const { rerender } = renderWith({
+      transactions: [tx({ amount: 4000, categoryId: 1 })],
+    })
+    const trend = within(screen.getByRole('region', { name: 'sixMonthTrend' }))
+    expect(trend.getByText('trendThousands USD')).toBeInTheDocument()
+    expect(trend.getByRole('button', { name: 'January 2026' })).toBeInTheDocument()
+
+    mockState = { ...mockState, blurFinancialFigures: true }
+    rerender(<ReportPage />)
+
+    expect(trend.getByText('USD')).toBeInTheDocument()
+    expect(trend.queryByText('trendThousands USD')).not.toBeInTheDocument()
+    expect(trend.queryByRole('definition')).not.toBeInTheDocument()
+  })
+
+  it('localizes a small BTC scale and keeps the month selectable in Russian', () => {
+    mockLanguage = 'ru'
+    try {
+      renderWith({
+        selectedMonth: new Date(2026, 0, 1),
+        mainCurrency: 'BTC',
+        transactions: [
+          tx({ currency: 'BTC', amount: 0.000_000_08, incomeSourceId: 1, type: 'income' }),
+        ],
+      })
+      const trend = within(screen.getByRole('region', { name: 'sixMonthTrend' }))
+      expect(trend.getByText('8E−8')).toBeInTheDocument()
+      expect(trend.getByRole('button', { name: /^январь 2026/ })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+    } finally {
+      mockLanguage = 'en'
+    }
   })
 })
