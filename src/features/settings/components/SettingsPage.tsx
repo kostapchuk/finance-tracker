@@ -33,7 +33,7 @@ import {
   FileSpreadsheet,
   RefreshCw,
 } from 'lucide-react'
-import { useState, useRef, useCallback } from 'react'
+import { lazy, Suspense, useState, useRef, useCallback } from 'react'
 
 import { version } from '../../../../package.json'
 
@@ -79,22 +79,18 @@ import { buildBackupData, parseBackupData } from '@/utils/backup'
 import { cn } from '@/utils/cn'
 import { buildTransactionsCsv, CSV_FORMATS } from '@/utils/csvExport'
 import { formatCurrency } from '@/utils/currency'
+import { downloadFile } from '@/utils/downloadFile'
 import type { Language } from '@/utils/i18n'
 import { roundCurrencyAmount } from '@/utils/money'
 
-const todayIso = () => new Date().toISOString().split('T')[0]
+const CloudBackupSection =
+  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+    ? lazy(() =>
+        import('./CloudBackupSection').then((module) => ({ default: module.CloudBackupSection }))
+      )
+    : undefined
 
-function downloadFile(content: string, type: string, fileName: string) {
-  const blob = new Blob([content], { type })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = fileName
-  document.body.append(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
-}
+const todayIso = () => new Date().toISOString().split('T')[0]
 
 type ManagementSection = 'accounts' | 'categories' | 'income' | 'currencies' | undefined
 
@@ -742,6 +738,12 @@ export function SettingsPage() {
           )}
         </div>
       </div>
+
+      {CloudBackupSection && (
+        <Suspense>
+          <CloudBackupSection />
+        </Suspense>
+      )}
 
       {/* Danger Zone */}
       <div className="px-4 py-4">

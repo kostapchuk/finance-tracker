@@ -17,7 +17,7 @@
 [![Lighthouse accessibility](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkostapchuk%2Ffinance-tracker%2Fbadges%2Flighthouse-accessibility.json)](https://github.com/kostapchuk/finance-tracker/actions/workflows/badges.yml)
 [![Lighthouse best practices](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkostapchuk%2Ffinance-tracker%2Fbadges%2Flighthouse-best-practices.json)](https://github.com/kostapchuk/finance-tracker/actions/workflows/badges.yml)
 [![Lighthouse SEO](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkostapchuk%2Ffinance-tracker%2Fbadges%2Flighthouse-seo.json)](https://github.com/kostapchuk/finance-tracker/actions/workflows/badges.yml)
-[![Bundle size](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkostapchuk%2Ffinance-tracker%2Fbadges%2Fbundle-size.json)](.size-limit.json)
+[![Bundle size](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkostapchuk%2Ffinance-tracker%2Fbadges%2Fbundle-size.json)](.size-limit.mjs)
 
 <!-- Deploy & product -->
 [![Live demo](https://img.shields.io/badge/demo-live-success?logo=vercel)](https://finance-tracker-swart.vercel.app)
@@ -83,7 +83,7 @@ npm ci
 | `npm run test:coverage` | Run unit tests with coverage report |
 | `npm run type-coverage` | Check TypeScript type coverage |
 | `npm run preview` | Preview production build locally |
-| `npm run size` | Check gzip bundle size against `.size-limit.json` budgets (run after build) |
+| `npm run size` | Check gzip bundle size against `.size-limit.mjs` budgets (run after build) |
 | `npm run test:e2e` | Run Playwright E2E tests |
 | `npm run test:e2e:mobile` | Run E2E tests with mobile viewport |
 | `npm run test:e2e:ui` | Run E2E tests with Playwright UI |
@@ -131,3 +131,12 @@ Once installed, the app works offline and launches like a native application.
 ## License
 
 [GNU Affero General Public License v3.0](LICENSE) or later. If you run a modified version of this app as a network service, you must make its complete source code available to its users.
+
+## Optional cloud backup
+
+1. Create a Supabase project on the Free plan and run [cloud-backups.sql](supabase/cloud-backups.sql) in its SQL Editor.
+2. In Authentication, create and confirm an email/password account for each pilot user. Disable public sign-ups for a private pilot.
+3. Copy `.env.example` to `.env.local` for local development or set the same variables in your deployment. Use the Supabase project URL and its **publishable** key.
+4. Open Settings → Cloud Backup and sign in. Save a copy, then sign in on the other device to download a dated JSON file and import it from Settings. Import replaces that device's local finance data.
+
+Backups are made on demand. Supabase keeps the latest three copies per account and each copy can be up to 5 MB. Supabase administrators can access the stored snapshots. The app works offline with or without a cloud account.
