@@ -6,7 +6,7 @@ function createCloudBackupClient() {
   if (!url || !publishableKey) return
 
   try {
-    return createClient(url, publishableKey)
+    return createClient(url, publishableKey, { auth: { flowType: 'pkce' } })
   } catch {
     console.warn('Cloud backup is unavailable. Check the Supabase configuration.')
     return

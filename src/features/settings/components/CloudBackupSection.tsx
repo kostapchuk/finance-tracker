@@ -1,11 +1,14 @@
-import type { Session, SupabaseClient } from '@supabase/supabase-js'
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { Provider, Session, SupabaseClient } from '@supabase/supabase-js'
+import { useEffect, useRef, useState } from 'react'
 
+import {
+  clearCloudBackupCallback,
+  cloudBackupRedirectUrl,
+  isCloudBackupCallback,
+} from '../cloudBackup/callback'
 import { cloudBackupClient } from '../cloudBackup/client'
 
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { readBackupSnapshot } from '@/database/backupStorage'
 import { useLanguage } from '@/hooks/useLanguage'
 import { downloadFile } from '@/utils/downloadFile'
@@ -30,22 +33,53 @@ export function CloudBackupSection() {
   const [session, setSession] = useState<Session | undefined>()
   const [loading, setLoading] = useState(true)
 
+  const [callbackFailed, setCallbackFailed] = useState(false)
+  const sectionRef = useRef<HTMLElement>(null)
+
   useEffect(() => {
-    const listener = cloudBackupClient?.auth.onAuthStateChange((_event, nextSession) => {
+    if (!cloudBackupClient) return
+
+    const auth = cloudBackupClient.auth
+    const listener = auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession ?? undefined)
       setLoading(false)
     })
-    return () => listener?.data.subscription.unsubscribe()
+
+    let active = true
+    if (isCloudBackupCallback(new URL(location.href))) {
+      void (async () => {
+        let failed = false
+        try {
+          const { error } = await auth.initialize()
+          const { data } = await auth.getSession()
+          failed = Boolean(error) || !data.session
+        } catch {
+          failed = true
+        }
+        if (!active) return
+        setCallbackFailed(failed)
+        setLoading(false)
+        clearCloudBackupCallback()
+        sectionRef.current?.scrollIntoView({ block: 'start' })
+      })()
+    }
+
+    return () => {
+      active = false
+      listener.data.subscription.unsubscribe()
+    }
   }, [])
 
   if (!cloudBackupClient) return
 
   return (
-    <section className="px-4 py-4">
+    <section ref={sectionRef} className="px-4 py-4">
       <h3 className="section-label mb-3">{t('cloudBackup')}</h3>
       <div className="space-y-3 rounded-xl bg-secondary/50 p-4">
         {loading && <p role="status">{t('cloudBackupLoading')}</p>}
-        {!loading && !session && <CloudBackupSignIn client={cloudBackupClient} />}
+        {!loading && !session && (
+          <CloudBackupSignIn client={cloudBackupClient} callbackFailed={callbackFailed} />
+        )}
         {!loading && session && (
           <CloudBackupVersions key={session.user.id} client={cloudBackupClient} session={session} />
         )}
@@ -54,24 +88,27 @@ export function CloudBackupSection() {
   )
 }
 
-function CloudBackupSignIn({ client }: { client: SupabaseClient }) {
+function CloudBackupSignIn({
+  client,
+  callbackFailed,
+}: {
+  client: SupabaseClient
+  callbackFailed: boolean
+}) {
   const { t } = useLanguage()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const values = new FormData(form)
+  async function signIn() {
     setBusy(true)
     setFailed(false)
     try {
-      const { error } = await client.auth.signInWithPassword({
-        email: String(values.get('email')).trim(),
-        password: String(values.get('password')),
+      const { error } = await client.auth.signInWithOAuth({
+        // Supabase Auth supports custom provider identifiers beyond the SDK's built-in union.
+        provider: 'custom:telegram' as Provider,
+        options: { redirectTo: cloudBackupRedirectUrl() },
       })
       if (error) throw error
-      form.reset()
     } catch {
       setFailed(true)
     } finally {
@@ -80,33 +117,24 @@ function CloudBackupSignIn({ client }: { client: SupabaseClient }) {
   }
 
   return (
-    <form className="space-y-3" onSubmit={(event) => void signIn(event)}>
+    <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{t('cloudBackupSignInHint')}</p>
-      <label className="block space-y-1">
-        <span>{t('cloudBackupEmail')}</span>
-        <Input name="email" type="email" autoComplete="email" required disabled={busy} />
-      </label>
-      <label className="block space-y-1">
-        <span>{t('cloudBackupPassword')}</span>
-        <Input
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          disabled={busy}
-        />
-      </label>
-      <Button type="submit" disabled={busy}>
+      <Button type="button" disabled={busy} onClick={() => void signIn()}>
         {t('cloudBackupSignIn')}
       </Button>
-      {failed && <p role="alert">{t('cloudBackupSignInFailed')}</p>}
-    </form>
+      {(failed || (callbackFailed && !busy)) && <p role="alert">{t('cloudBackupSignInFailed')}</p>}
+    </div>
   )
 }
 
 function CloudBackupVersions({ client, session }: { client: SupabaseClient; session: Session }) {
   const { language, t } = useLanguage()
   const userId = session.user.id
+  const profileName: unknown = session.user.user_metadata.name
+  const displayName =
+    typeof profileName === 'string' && profileName.trim()
+      ? profileName
+      : t('cloudBackupTelegramAccount')
   const [versions, setVersions] = useState<BackupVersion[]>()
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -189,7 +217,7 @@ function CloudBackupVersions({ client, session }: { client: SupabaseClient; sess
 
   return (
     <>
-      <p className="break-all text-sm text-muted-foreground">{session.user.email}</p>
+      <p className="break-all text-sm text-muted-foreground">{displayName}</p>
       <p className="text-sm text-muted-foreground">{t('cloudBackupVersionsHint')}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" disabled={busy || loading} onClick={() => void run(save)}>

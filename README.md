@@ -135,8 +135,10 @@ Once installed, the app works offline and launches like a native application.
 ## Optional cloud backup
 
 1. Create a Supabase project on the Free plan and run [cloud-backups.sql](supabase/cloud-backups.sql) in its SQL Editor.
-2. In Authentication, create and confirm an email/password account for each pilot user. Disable public sign-ups for a private pilot.
-3. Copy `.env.example` to `.env.local` for local development or set the same variables in your deployment. Use the Supabase project URL and its **publishable** key.
-4. Open Settings → Cloud Backup and sign in. Save a copy, then sign in on the other device to download a dated JSON file and import it from Settings. Import replaces that device's local finance data.
+2. In [BotFather](https://t.me/BotFather), create a bot for the app and open **Login Widget** and switch to OpenID Connect Login if needed. Add the Supabase callback URL provided by the dashboard (`https://<project-ref>.supabase.co/auth/v1/callback` for the default hosted domain).
+3. In Supabase Authentication → Sign In / Providers → Custom Providers, create an [OIDC provider](https://supabase.com/docs/guides/auth/custom-oauth-providers) with identifier `custom:telegram`, issuer `https://oauth.telegram.org`, the BotFather Client ID and Client Secret, and scopes `openid profile`. Enable email-optional sign-in. Keep the Client Secret in Supabase.
+4. Set the Supabase Site URL to the app’s production URL. Add the app's callback URL to the Supabase redirect allowlist, for example `https://app.example.com/?cloud-backup=1` and `http://localhost:5173/?cloud-backup=1` for local development. Allow new identities to sign up via Telegram.
+5. Copy `.env.example` to `.env.local` for local development or set the same variables in your deployment. Use the Supabase project URL and its **publishable** key.
+6. Open Settings → Cloud Backup and choose **Sign in with Telegram**. Save a copy, then sign in with the same Telegram account on the other device to download a dated JSON file and import it from Settings. Import replaces that device's local finance data.
 
 Backups are made on demand. Supabase keeps the latest three copies per account and each copy can be up to 5 MB. Supabase administrators can access the stored snapshots. The app works offline with or without a cloud account.
