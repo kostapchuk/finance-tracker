@@ -58,15 +58,7 @@ export class ReportPage extends BasePage {
 
   // 6-month trend section
   getTrendSection(): Locator {
-    return this.page.locator('h3').filter({ hasText: /6.*month|месяц.*тренд/i }).locator('..');
-  }
-
-  getTrendBars(): Locator {
-    return this.getTrendSection().locator('.flex.items-end.gap-1 > div');
-  }
-
-  getTrendLegend(): Locator {
-    return this.getTrendSection().locator('.flex.items-center.justify-center.gap-4');
+    return this.page.getByRole('region', { name: /6-month cash flow|денежный поток за 6 месяцев/i });
   }
 
   // Loan status section (only visible if loans exist)

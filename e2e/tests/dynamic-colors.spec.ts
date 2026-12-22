@@ -28,7 +28,7 @@ test.describe('Dynamic colors and sizes', () => {
     expect(background).toMatch(/\/ 0\.125\)$|, 0\.125\)$/);
   });
 
-  test('draws the report donut and trend bars from data', async ({ page, reportPage, dbHelper }) => {
+  test('draws the report donut and trend bars from data', async ({ reportPage, dbHelper }) => {
     const accountId = await dbHelper.seedAccount(testAccounts.usdCash());
     const foodId = await dbHelper.seedCategory(testCategories.food()); // #f97316
     await dbHelper.seedTransaction({
@@ -52,13 +52,14 @@ test.describe('Dynamic colors and sizes', () => {
     expect(image).toContain('rgb(249, 115, 22)');
     expect(mask).toContain('radial-gradient');
 
-    // The only month with expenses has the tallest bar: 100% of its track.
-    const tallest = page.locator('.bg-destructive[style*="--bar-height: 100%"]');
-    await expect(tallest).toHaveCount(1);
-    const [barHeight, trackHeight] = await tallest.evaluate((el) => [
+    // The 50 USD expense spans the upper half of the shared −50 to 50 scale.
+    const expense = reportPage.getTrendSection().getByRole('button', { pressed: true })
+      .locator('.bg-chart-expenses');
+    await expect(expense).toBeVisible();
+    const [barHeight, plotHeight] = await expense.evaluate((el) => [
       el.getBoundingClientRect().height,
       el.parentElement!.getBoundingClientRect().height,
     ]);
-    expect(barHeight).toBeCloseTo(trackHeight, 0);
+    expect(barHeight).toBeCloseTo(plotHeight / 2, 0);
   });
 });
