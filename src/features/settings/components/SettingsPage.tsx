@@ -57,14 +57,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useServiceWorker } from '@/contexts/ServiceWorkerContext'
-import { db, restoreTable } from '@/database/db'
+import { restoreBackupSnapshot, writeCloudSyncAnchor } from '@/database/backupStorage'
+import { db } from '@/database/db'
 import {
   accountRepo,
   categoryRepo,
   incomeSourceRepo,
   customCurrencyRepo,
 } from '@/database/repositories'
-import { normalizeTransactionAmounts } from '@/database/transactionAmounts'
 import type { Account, Category, IncomeSource, CustomCurrency } from '@/database/types'
 import { AccountForm } from '@/features/accounts/components/AccountForm'
 import { CategoryForm } from '@/features/categories/components/CategoryForm'
@@ -75,13 +75,12 @@ import {
 import { IncomeSourceForm } from '@/features/income/components/IncomeSourceForm'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useAppStore } from '@/store/useAppStore'
-import { buildBackupData, parseBackupData } from '@/utils/backup'
+import { buildBackupData } from '@/utils/backup'
 import { cn } from '@/utils/cn'
 import { buildTransactionsCsv, CSV_FORMATS } from '@/utils/csvExport'
 import { formatCurrency } from '@/utils/currency'
 import { downloadFile } from '@/utils/downloadFile'
 import type { Language } from '@/utils/i18n'
-import { roundCurrencyAmount } from '@/utils/money'
 
 const CloudBackupSection =
   import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -175,6 +174,10 @@ export function SettingsPage() {
   )
 
   // Delete confirmation modal state
+  const [cloudDangerZone, setCloudDangerZone] = useState<HTMLDivElement>()
+  const attachCloudDangerZone = useCallback((node: HTMLDivElement | null) => {
+    setCloudDangerZone(node ?? undefined)
+  }, [])
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -253,54 +256,7 @@ export function SettingsPage() {
 
     try {
       const text = await file.text()
-      const data = parseBackupData(JSON.parse(text))
-
-      await db.transaction(
-        'rw',
-        [
-          db.accounts,
-          db.incomeSources,
-          db.categories,
-          db.transactions,
-          db.loans,
-          db.customCurrencies,
-          db.appVisits,
-        ],
-        async () => {
-          await db.accounts.clear()
-          await db.incomeSources.clear()
-          await db.categories.clear()
-          await db.transactions.clear()
-          await db.loans.clear()
-          await db.customCurrencies.clear()
-          await db.appVisits.clear()
-
-          // IDs from the backup are preserved (not regenerated) so that
-          // foreign keys like transaction.accountId / categoryId /
-          // incomeSourceId / loanId and loan.accountId keep pointing at the
-          // right records. Tables are cleared above, so reusing the
-          // original IDs is safe.
-          await restoreTable(db.accounts, data.accounts)
-          await restoreTable(db.incomeSources, data.incomeSources)
-          await restoreTable(db.categories, data.categories)
-          await restoreTable(
-            db.loans,
-            data.loans.map((loan) => ({
-              ...loan,
-              amount: roundCurrencyAmount(loan.amount, loan.currency),
-              paidAmount: roundCurrencyAmount(loan.paidAmount, loan.currency),
-            }))
-          )
-          await restoreTable(
-            db.transactions,
-            await Promise.all(
-              data.transactions.map((transaction) => normalizeTransactionAmounts(transaction))
-            )
-          )
-          await restoreTable(db.customCurrencies, data.customCurrencies)
-          await restoreTable(db.appVisits, data.appVisits)
-        }
-      )
+      await restoreBackupSnapshot(JSON.parse(text))
 
       await loadAllData()
       setImportSuccess(true)
@@ -323,13 +279,14 @@ export function SettingsPage() {
     try {
       await db.transaction(
         'rw',
-        [db.accounts, db.incomeSources, db.categories, db.transactions, db.loans],
+        [db.accounts, db.incomeSources, db.categories, db.transactions, db.loans, db.settings],
         async () => {
           await db.accounts.clear()
           await db.incomeSources.clear()
           await db.categories.clear()
           await db.transactions.clear()
           await db.loans.clear()
+          await writeCloudSyncAnchor()
         }
       )
       await loadAllData()
@@ -655,6 +612,12 @@ export function SettingsPage() {
         </div>
       </div>
 
+      {CloudBackupSection && (
+        <Suspense>
+          <CloudBackupSection dangerZone={cloudDangerZone} />
+        </Suspense>
+      )}
+
       {/* Data Section */}
       <div className="px-4 py-4">
         <h3 className="section-label mb-3">{t('data')}</h3>
@@ -739,12 +702,6 @@ export function SettingsPage() {
         </div>
       </div>
 
-      {CloudBackupSection && (
-        <Suspense>
-          <CloudBackupSection />
-        </Suspense>
-      )}
-
       {/* Danger Zone */}
       <div className="px-4 py-4">
         <h3 className="text-sm font-semibold text-destructive uppercase tracking-wide mb-3">
@@ -760,6 +717,7 @@ export function SettingsPage() {
           </div>
           <ChevronRight className="h-5 w-5" />
         </button>
+        {CloudBackupSection && <div ref={attachCloudDangerZone} />}
       </div>
 
       {/* Footer */}
