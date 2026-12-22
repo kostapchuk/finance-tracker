@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ReportPage } from './ReportPage'
@@ -213,7 +213,7 @@ describe('ReportPage monthly stats', () => {
 
     expect(screen.getByText(/^\+ 600[.,]00 \$$/)).toBeInTheDocument()
     expect(screen.getByText(/^- 240[.,]00 \$$/)).toBeInTheDocument()
-    expect(screen.getByText(/^\+ 360[.,]00 \$$/)).toBeInTheDocument()
+    expect(screen.getAllByText(/^\+ 360[.,]00 \$$/)).toHaveLength(2)
     expect(screen.getByText(/^-20[.,]00 \$$/)).toBeInTheDocument()
     expect(screen.queryByText('currentLoansStatus')).not.toBeInTheDocument()
 
@@ -240,15 +240,15 @@ describe('ReportPage monthly stats', () => {
         ),
       ],
     })
-    expect(screen.getAllByText(/^- 14[.,]00 \$$/)).toHaveLength(2)
-    expect(screen.getByText(/^14[.,]00 \$$/)).toBeInTheDocument()
+    expect(screen.getAllByText(/^- 14[.,]00 \$$/)).toHaveLength(3)
+    expect(screen.getAllByText(/^14[.,]00 \$$/)).toHaveLength(2)
     expect(screen.getByText('currentLoansStatus')).toBeInTheDocument()
 
     mockState = { ...mockState, mainCurrency: 'EUR' }
     rerender(<ReportPage />)
 
-    expect(screen.getAllByText(/^- 25[.,]00 €$/)).toHaveLength(2)
-    expect(screen.getByText(/^25[.,]00 €$/)).toBeInTheDocument()
+    expect(screen.getAllByText(/^- 25[.,]00 €$/)).toHaveLength(3)
+    expect(screen.getAllByText(/^25[.,]00 €$/)).toHaveLength(2)
     expect(screen.queryByText(/^14[.,]00 €$/)).not.toBeInTheDocument()
 
     mockState = { ...mockState, mainCurrency: 'GBP' }
@@ -283,6 +283,8 @@ describe('ReportPage monthly stats', () => {
       ],
     })
 
-    expect(screen.getByText(/^- 20[.,]00 \$$/)).toBeInTheDocument()
+    const trend = within(screen.getByRole('region', { name: 'sixMonthTrend' }))
+    expect(trend.getByText(/^- 20[.,]00 \$$/)).toBeInTheDocument()
+    expect(trend.getByText('−20')).toBeInTheDocument()
   })
 })

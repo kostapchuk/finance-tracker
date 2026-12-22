@@ -63,6 +63,10 @@ input[type='number'] {
   --color-loan: hsl(24.6 95% 53.1%);
   --color-loan-foreground: hsl(60 9.1% 97.8%);
 
+  --color-chart-income: #3db985;
+  --color-chart-expenses: #e3777c;
+  --color-chart-net-flow: #a0baff;
+
   /* Compact labels below text-xs (12px), e.g. the spending calendar */
   --text-2xs: 0.6875rem;
   --text-3xs: 0.625rem;

@@ -8,8 +8,16 @@ declare module 'react' {
     '--item-color'?: string
     /** Filled share of a progress bar, e.g. `42%` */
     '--progress'?: string
-    /** Height of a chart bar, e.g. `42%` */
+    /** Gutter for the cash flow chart's tick labels */
+    '--axis-width'?: string
+    /** Vertical position of a chart tick */
+    '--tick-y'?: string
+    /** Vertical position and height of a cash flow bar */
+    '--bar-top'?: string
     '--bar-height'?: string
+    /** Coordinates of a net flow marker */
+    '--point-x'?: string
+    '--point-y'?: string
     /** `conic-gradient()` drawn by the report donut chart */
     '--donut-gradient'?: string
     /** Distance of the floating submit button from the bottom, above the keyboard */

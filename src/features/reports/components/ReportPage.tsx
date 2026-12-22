@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 
 import { BlurredAmount } from '@/components/ui/BlurredAmount'
 import { MonthSelector } from '@/components/ui/MonthSelector'
+import { CashFlowTrend } from '@/features/reports/components/CashFlowTrend'
 import { NoSpendDaysCard } from '@/features/reports/components/NoSpendDaysCard'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useAppStore } from '@/store/useAppStore'
@@ -14,7 +15,7 @@ import {
   getAmountColorClass,
   getTransactionAmountInCurrency,
 } from '@/utils/currency'
-import { getStartOfMonth, getEndOfMonth, addMonths } from '@/utils/date'
+import { getStartOfMonth, getEndOfMonth, addMonths, formatDateForInput } from '@/utils/date'
 
 export function ReportPage() {
   const accounts = useAppStore((state) => state.accounts)
@@ -24,7 +25,10 @@ export function ReportPage() {
   const loans = useAppStore((state) => state.loans)
   const selectedMonth = useAppStore((state) => state.selectedMonth)
   const mainCurrency = useAppStore((state) => state.mainCurrency)
-  const { t, language } = useLanguage()
+  const { t } = useLanguage()
+  const today = new Date()
+  const currentMonth = getStartOfMonth(today).getTime()
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime()
 
   const stats = useMemo(() => {
     const startOfMonth = getStartOfMonth(selectedMonth)
@@ -104,41 +108,30 @@ export function ReportPage() {
   }, [transactions, categories, selectedMonth, mainCurrency])
 
   const monthlyTrend = useMemo(() => {
-    const months: Record<string, { income: number; expenses: number }> = {}
+    const months = Array.from({ length: 6 }, (_, index) => ({
+      date: addMonths(selectedMonth, index - 5),
+      income: 0,
+      expenses: 0,
+    }))
+    const byMonth = new Map(months.map((month) => [month.date.getTime(), month]))
 
-    // Get last 6 months
-    for (let i = 5; i >= 0; i--) {
-      const date = addMonths(selectedMonth, -i)
-      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-      months[monthKey] = { income: 0, expenses: 0 }
-    }
+    for (const transaction of transactions) {
+      const date = new Date(transaction.date)
+      const monthStart = getStartOfMonth(date).getTime()
+      const month = byMonth.get(monthStart)
+      if (!month || (monthStart === currentMonth && date.getTime() >= tomorrow)) continue
+      const amount = getTransactionAmountInCurrency(transaction, mainCurrency)
+      if (amount === undefined) continue
 
-    // Exclude transfers (they don't have incomeSourceId/categoryId)
-    for (const t of transactions) {
-      const date = new Date(t.date)
-      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-
-      if (months[monthKey]) {
-        const amount = getTransactionAmountInCurrency(t, mainCurrency)
-        if (amount == undefined) continue
-        if (t.type === 'income' && t.incomeSourceId) {
-          months[monthKey].income += amount
-        } else if (t.type === 'expense' && t.categoryId) {
-          months[monthKey].expenses += amount
-        }
+      if (transaction.type === 'income' && transaction.incomeSourceId) {
+        month.income += amount
+      } else if (transaction.type === 'expense' && transaction.categoryId) {
+        month.expenses += amount
       }
     }
 
-    return Object.entries(months)
-      .toSorted(([a], [b]) => a.localeCompare(b))
-      .map(([month, data]) => ({
-        month: new Date(month + '-01').toLocaleDateString(language === 'ru' ? 'ru-RU' : 'en-US', {
-          month: 'short',
-        }),
-        income: data.income,
-        expenses: data.expenses,
-      }))
-  }, [transactions, selectedMonth, language, mainCurrency])
+    return months
+  }, [transactions, selectedMonth, mainCurrency, currentMonth, tomorrow])
 
   return (
     <div className="flex flex-col min-h-full pb-4">
@@ -326,51 +319,12 @@ export function ReportPage() {
         )}
       </div>
 
-      {/* Income vs Expenses Trend */}
-      <div className="px-4 py-4">
-        <h3 className="section-label mb-4">{t('sixMonthTrend')}</h3>
-        {monthlyTrend.every((m) => m.income === 0 && m.expenses === 0) ? (
-          <div className="h-50 flex items-center justify-center text-muted-foreground bg-secondary/30 rounded-2xl">
-            {t('noTransactionDataYet')}
-          </div>
-        ) : (
-          <div>
-            <div className="h-42.5 flex items-end gap-1 justify-between">
-              {(() => {
-                const maxVal = Math.max(
-                  ...monthlyTrend.map((m) => Math.max(m.income, m.expenses)),
-                  1
-                )
-                return monthlyTrend.map((m) => (
-                  <div key={m.month} className="flex-1 flex flex-col items-center gap-0.5">
-                    <div className="flex items-end gap-0.5 w-full h-36.25">
-                      <div
-                        className="flex-1 rounded-t bg-success min-h-0.5 h-(--bar-height)"
-                        style={{ '--bar-height': `${(m.income / maxVal) * 100}%` }}
-                      />
-                      <div
-                        className="flex-1 rounded-t bg-destructive min-h-0.5 h-(--bar-height)"
-                        style={{ '--bar-height': `${(m.expenses / maxVal) * 100}%` }}
-                      />
-                    </div>
-                    <span className="text-xs text-muted-foreground">{m.month}</span>
-                  </div>
-                ))
-              })()}
-            </div>
-            <div className="flex items-center justify-center gap-4 mt-2">
-              <div className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-sm bg-success" />
-                <span className="text-xs text-muted-foreground">{t('income')}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-sm bg-destructive" />
-                <span className="text-xs text-muted-foreground">{t('expenses')}</span>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      <CashFlowTrend
+        key={formatDateForInput(getStartOfMonth(selectedMonth))}
+        months={monthlyTrend}
+        currency={mainCurrency}
+        today={today}
+      />
     </div>
   )
 }

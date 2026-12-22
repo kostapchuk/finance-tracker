@@ -150,42 +150,74 @@ test.describe('Reports Page', () => {
     await expect(transportLegend).toBeVisible();
   });
 
-  test('should show 6-month trend chart with data', async ({
+  test('shows cash flow for a surplus, a deficit and the current partial month', async ({
+    page,
     reportPage,
     dbHelper,
-  }) => {
-    // Seed data
+  }, testInfo) => {
+    await page.clock.setFixedTime(new Date(2026, 11, 22, 12));
     const accountId = await dbHelper.seedAccount(testAccounts.usdCash());
-    const incomeId = await dbHelper.seedIncomeSource(testIncomeSources.salary());
-    const catId = await dbHelper.seedCategory(testCategories.food());
+    const incomeSourceId = await dbHelper.seedIncomeSource(testIncomeSources.salary());
+    const categoryId = await dbHelper.seedCategory(testCategories.food());
 
-    // Seed transactions
+    for (const [month, income, expenses] of [
+      [6, 9850, 7300],
+      [7, 12480, 8160],
+      [8, 9300, 8850],
+      [9, 8100, 11560],
+      [10, 12600, 9950],
+      [11, 7850, 6210],
+    ]) {
+      const date = new Date(2026, month, 10, 12);
+      await dbHelper.seedTransaction({
+        type: 'income', amount: income, currency: 'USD', accountId, incomeSourceId, date,
+      });
+      await dbHelper.seedTransaction({
+        type: 'expense', amount: expenses, currency: 'USD', accountId, categoryId, date,
+      });
+    }
     await dbHelper.seedTransaction({
-      type: 'income',
-      amount: 1000,
-      currency: 'USD',
-      accountId,
-      incomeSourceId: incomeId,
-      date: new Date(),
-    });
-    await dbHelper.seedTransaction({
-      type: 'expense',
-      amount: 300,
-      currency: 'USD',
-      accountId,
-      categoryId: catId,
-      date: new Date(),
+      type: 'income', amount: 1000, currency: 'USD', accountId, incomeSourceId,
+      date: new Date(2026, 11, 23, 12),
     });
     await dbHelper.refreshStoreData();
-
-    // Navigate to reports
     await reportPage.navigateTo('report');
 
-    // Trend bars should be visible
-    await expect(reportPage.getTrendBars().first()).toBeVisible();
+    const trend = reportPage.getTrendSection();
+    const details = trend.getByRole('definition');
+    const december = trend.getByRole('button', { name: 'December 2026, Partial month' });
+    await expect(trend.getByText('thousand USD')).toBeVisible();
+    await expect(trend.getByText('−5', { exact: true })).toBeVisible();
+    await expect(trend.getByText('Through December 22', { exact: false })).toBeVisible();
+    await expect(december).toHaveAttribute('aria-pressed', 'true');
+    await expect(details.last()).toHaveText('+ 1,640.00 $');
+    await testInfo.attach('Current partial month', {
+      body: await trend.screenshot({ scale: 'css' }),
+      contentType: 'image/png',
+    });
 
-    // Legend should show income and expenses
-    await expect(reportPage.getTrendLegend()).toBeVisible();
+    const august = trend.getByRole('button', { name: 'August 2026' });
+    await august.tap();
+    await expect(august).toHaveAttribute('aria-pressed', 'true');
+    await expect(details.last()).toHaveText('+ 4,320.00 $');
+    await testInfo.attach('Surplus month', {
+      body: await trend.screenshot({ scale: 'css' }),
+      contentType: 'image/png',
+    });
+
+    const october = trend.getByRole('button', { name: 'October 2026' });
+    await october.tap();
+    await expect(october).toHaveAttribute('aria-pressed', 'true');
+    await expect(details.last()).toHaveText('- 3,460.00 $');
+    await expect(trend.getByText('Partial month', { exact: true })).toHaveCount(0);
+    await testInfo.attach('Deficit month', {
+      body: await trend.screenshot({ scale: 'css' }),
+      contentType: 'image/png',
+    });
+
+    await reportPage.goToPreviousMonth();
+    await expect(trend.getByRole('button', { name: 'November 2026' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(trend.getByText('Through December 22', { exact: false })).toHaveCount(0);
   });
 
   test('should navigate to previous month', async ({ reportPage }) => {
