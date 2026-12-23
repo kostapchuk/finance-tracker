@@ -101,10 +101,18 @@ export interface Loan {
   updatedAt: Date
 }
 
+export interface CloudSyncAnchor {
+  userId: string
+  backupId: number
+  restoredOlderCopy?: boolean
+}
+
 export interface AppSettings {
   id?: number
   defaultCurrency: string
   blurFinancialFigures?: boolean
+  cloudSyncAnchor?: CloudSyncAnchor
+  cloudSyncGeneration?: number
   createdAt: Date
   updatedAt: Date
 }

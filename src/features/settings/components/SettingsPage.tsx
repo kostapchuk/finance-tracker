@@ -33,10 +33,11 @@ import {
   FileSpreadsheet,
   RefreshCw,
 } from 'lucide-react'
-import { useState, useRef, useCallback } from 'react'
+import { lazy, Suspense, useState, useRef, useCallback } from 'react'
 
 import { version } from '../../../../package.json'
 
+import { CloudBackupPlaceholder } from './CloudBackupPlaceholder'
 import { CurrencyForm } from './CurrencyForm'
 
 import { BlurredAmount } from '@/components/ui/BlurredAmount'
@@ -45,6 +46,7 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -57,14 +59,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useServiceWorker } from '@/contexts/ServiceWorkerContext'
-import { db, restoreTable } from '@/database/db'
+import { restoreBackupSnapshot, writeCloudSyncAnchor } from '@/database/backupStorage'
+import { db } from '@/database/db'
 import {
   accountRepo,
   categoryRepo,
   incomeSourceRepo,
   customCurrencyRepo,
 } from '@/database/repositories'
-import { normalizeTransactionAmounts } from '@/database/transactionAmounts'
 import type { Account, Category, IncomeSource, CustomCurrency } from '@/database/types'
 import { AccountForm } from '@/features/accounts/components/AccountForm'
 import { CategoryForm } from '@/features/categories/components/CategoryForm'
@@ -75,26 +77,21 @@ import {
 import { IncomeSourceForm } from '@/features/income/components/IncomeSourceForm'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useAppStore } from '@/store/useAppStore'
-import { buildBackupData, parseBackupData } from '@/utils/backup'
+import { buildBackupData, formatBackupVersionError } from '@/utils/backup'
 import { cn } from '@/utils/cn'
 import { buildTransactionsCsv, CSV_FORMATS } from '@/utils/csvExport'
 import { formatCurrency } from '@/utils/currency'
+import { downloadFile } from '@/utils/downloadFile'
 import type { Language } from '@/utils/i18n'
-import { roundCurrencyAmount } from '@/utils/money'
+
+const CloudBackupSection =
+  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+    ? lazy(() =>
+        import('./CloudBackupSection').then((module) => ({ default: module.CloudBackupSection }))
+      )
+    : undefined
 
 const todayIso = () => new Date().toISOString().split('T')[0]
-
-function downloadFile(content: string, type: string, fileName: string) {
-  const blob = new Blob([content], { type })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = fileName
-  document.body.append(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
-}
 
 type ManagementSection = 'accounts' | 'categories' | 'income' | 'currencies' | undefined
 
@@ -125,6 +122,14 @@ export function SettingsPage() {
   const [isImporting, setIsImporting] = useState(false)
   const [importError, setImportError] = useState('')
   const [importSuccess, setImportSuccess] = useState(false)
+  const [localDataGeneration, setLocalDataGeneration] = useState(0)
+  const [backupImportOpen, setBackupImportOpen] = useState(false)
+  const [cloudImportBusy, setCloudImportBusy] = useState(false)
+  const [cloudImportTarget, setCloudImportTarget] = useState<HTMLDivElement>()
+  const attachCloudImportTarget = useCallback((node: HTMLDivElement | null) => {
+    setCloudImportTarget(node ?? undefined)
+  }, [])
+  const closeBackupImport = useCallback(() => setBackupImportOpen(false), [])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Form states
@@ -179,6 +184,10 @@ export function SettingsPage() {
   )
 
   // Delete confirmation modal state
+  const [cloudDangerZone, setCloudDangerZone] = useState<HTMLDivElement>()
+  const attachCloudDangerZone = useCallback((node: HTMLDivElement | null) => {
+    setCloudDangerZone(node ?? undefined)
+  }, [])
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -186,6 +195,7 @@ export function SettingsPage() {
     setIsExporting(true)
     try {
       const data = buildBackupData({
+        schemaVersion: db.verno,
         accounts,
         incomeSources,
         categories,
@@ -257,60 +267,18 @@ export function SettingsPage() {
 
     try {
       const text = await file.text()
-      const data = parseBackupData(JSON.parse(text))
-
-      await db.transaction(
-        'rw',
-        [
-          db.accounts,
-          db.incomeSources,
-          db.categories,
-          db.transactions,
-          db.loans,
-          db.customCurrencies,
-          db.appVisits,
-        ],
-        async () => {
-          await db.accounts.clear()
-          await db.incomeSources.clear()
-          await db.categories.clear()
-          await db.transactions.clear()
-          await db.loans.clear()
-          await db.customCurrencies.clear()
-          await db.appVisits.clear()
-
-          // IDs from the backup are preserved (not regenerated) so that
-          // foreign keys like transaction.accountId / categoryId /
-          // incomeSourceId / loanId and loan.accountId keep pointing at the
-          // right records. Tables are cleared above, so reusing the
-          // original IDs is safe.
-          await restoreTable(db.accounts, data.accounts)
-          await restoreTable(db.incomeSources, data.incomeSources)
-          await restoreTable(db.categories, data.categories)
-          await restoreTable(
-            db.loans,
-            data.loans.map((loan) => ({
-              ...loan,
-              amount: roundCurrencyAmount(loan.amount, loan.currency),
-              paidAmount: roundCurrencyAmount(loan.paidAmount, loan.currency),
-            }))
-          )
-          await restoreTable(
-            db.transactions,
-            await Promise.all(
-              data.transactions.map((transaction) => normalizeTransactionAmounts(transaction))
-            )
-          )
-          await restoreTable(db.customCurrencies, data.customCurrencies)
-          await restoreTable(db.appVisits, data.appVisits)
-        }
-      )
+      await restoreBackupSnapshot(JSON.parse(text))
+      setLocalDataGeneration((generation) => generation + 1)
 
       await loadAllData()
       setImportSuccess(true)
+      setBackupImportOpen(false)
     } catch (error) {
       console.error('Import failed:', error)
-      setImportError(error instanceof Error ? error.message : 'Import failed')
+      setImportError(
+        formatBackupVersionError(error, t) ??
+          (error instanceof Error ? error.message : 'Import failed')
+      )
     } finally {
       setIsImporting(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
@@ -327,16 +295,18 @@ export function SettingsPage() {
     try {
       await db.transaction(
         'rw',
-        [db.accounts, db.incomeSources, db.categories, db.transactions, db.loans],
+        [db.accounts, db.incomeSources, db.categories, db.transactions, db.loans, db.settings],
         async () => {
           await db.accounts.clear()
           await db.incomeSources.clear()
           await db.categories.clear()
           await db.transactions.clear()
           await db.loans.clear()
+          await writeCloudSyncAnchor()
         }
       )
       await loadAllData()
+      setLocalDataGeneration((generation) => generation + 1)
       setDeleteModalOpen(false)
     } catch (error) {
       console.error('Failed to clear data:', error)
@@ -659,6 +629,28 @@ export function SettingsPage() {
         </div>
       </div>
 
+      {CloudBackupSection && (
+        <Suspense
+          fallback={
+            <section className="px-4 py-4">
+              <h3 className="section-label mb-3">{t('cloudBackup')}</h3>
+              <div className="min-h-40 rounded-xl bg-secondary/50 p-4">
+                <CloudBackupPlaceholder label={t('cloudBackupLoading')} />
+              </div>
+            </section>
+          }
+        >
+          <CloudBackupSection
+            dangerZone={cloudDangerZone}
+            importTarget={cloudImportTarget}
+            onImported={closeBackupImport}
+            onImportBusy={setCloudImportBusy}
+            localImportBusy={isImporting}
+            localDataGeneration={localDataGeneration}
+          />
+        </Suspense>
+      )}
+
       {/* Data Section */}
       <div className="px-4 py-4">
         <h3 className="section-label mb-3">{t('data')}</h3>
@@ -711,25 +703,31 @@ export function SettingsPage() {
             <ChevronRight className="h-5 w-5 text-muted-foreground" />
           </button>
 
-          <label className="w-full flex items-center justify-between p-4 bg-secondary/50 rounded-xl cursor-pointer">
-            <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setImportError('')
+              setImportSuccess(false)
+              setBackupImportOpen(true)
+            }}
+            className="w-full flex items-center justify-between p-4 bg-secondary/50 rounded-xl"
+          >
+            <span className="flex items-center gap-3">
               <Upload className="h-5 w-5 text-muted-foreground" />
-              <span>{t('importBackup')}</span>
-            </div>
+              {t('importBackup')}
+            </span>
             <ChevronRight className="h-5 w-5 text-muted-foreground" />
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json"
-              onChange={(event) => {
-                void handleImport(event)
-              }}
-              disabled={isImporting}
-              className="hidden"
-            />
-          </label>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json"
+            onChange={(event) => void handleImport(event)}
+            disabled={isImporting}
+            className="hidden"
+          />
 
-          {importError && (
+          {importError && !backupImportOpen && (
             <div className="p-3 bg-destructive/20 text-destructive rounded-xl flex items-center gap-2">
               <AlertTriangle className="h-4 w-4" />
               {importError}
@@ -758,6 +756,7 @@ export function SettingsPage() {
           </div>
           <ChevronRight className="h-5 w-5" />
         </button>
+        {CloudBackupSection && <div ref={attachCloudDangerZone} />}
       </div>
 
       {/* Footer */}
@@ -765,6 +764,38 @@ export function SettingsPage() {
         <p>Finance Tracker {import.meta.env.VITE_APP_VERSION || `v${version}`}</p>
         <p>{t('dataStoredLocally')}</p>
       </div>
+
+      <Dialog
+        open={backupImportOpen}
+        onOpenChange={(open) => {
+          if (!isImporting && !cloudImportBusy) setBackupImportOpen(open)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('importBackup')}</DialogTitle>
+            <DialogDescription>{t('cloudBackupRestoreWarning')}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full justify-start"
+              disabled={isImporting || cloudImportBusy}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload className="mr-2 h-4 w-4" />
+              {t('backupImportLocal')}
+            </Button>
+            {CloudBackupSection && <div ref={attachCloudImportTarget} />}
+            {importError && (
+              <p role="alert" className="text-sm text-destructive">
+                {importError}
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Modal */}
       <Dialog open={deleteModalOpen} onOpenChange={(open) => !open && setDeleteModalOpen(false)}>

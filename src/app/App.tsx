@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { AppShell } from '@/components/layout/AppShell'
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton'
 import { ServiceWorkerProvider } from '@/contexts/ServiceWorkerContext'
+import { isCloudBackupCallback } from '@/features/settings/cloudBackup/callback'
 import { useAppStore } from '@/store/useAppStore'
 
 const Dashboard = lazy(() =>
@@ -97,6 +98,11 @@ function MainContent() {
 
 export function App() {
   usePrefetchOnIdle()
+  useEffect(() => {
+    if (isCloudBackupCallback(new URL(location.href))) {
+      useAppStore.getState().setActiveView('settings')
+    }
+  }, [])
 
   return (
     <ServiceWorkerProvider>

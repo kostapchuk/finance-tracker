@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
 
-import { buildBackupData, parseBackupData } from './backup'
+import {
+  BackupVersionError,
+  buildBackupData,
+  formatBackupVersionError,
+  parseBackupData,
+} from './backup'
 
 import type {
   Account,
@@ -17,6 +22,10 @@ import type {
 function throughJsonFile(data: unknown): unknown {
   const text = JSON.stringify(data)
   return JSON.parse(text)
+}
+
+function formatVersion(key: string) {
+  return `${key} {found}/{supported}`
 }
 
 const account: Account = {
@@ -117,6 +126,54 @@ describe('backup utilities', () => {
       expect(() => parseBackupData()).toThrow('Invalid backup file format')
       expect(() => parseBackupData({ version: 1, accounts: [] })).toThrow(
         'Invalid backup file format'
+      )
+    })
+
+    it('rejects malformed entries before attempting to hydrate dates', () => {
+      expect(() =>
+        parseBackupData(JSON.parse('{"version":1,"accounts":[null],"transactions":[]}'), 4)
+      ).toThrow('Invalid backup file format')
+      expect(() =>
+        parseBackupData({ version: 1, accounts: [], transactions: [], loans: {} }, 4)
+      ).toThrow('Invalid backup file format')
+    })
+
+    it('restores legacy and earlier schema exports with the same record links', () => {
+      for (const backup of [fullBackup, { ...fullBackup, schemaVersion: 2 }]) {
+        const exported = buildBackupData(backup)
+        const restored = parseBackupData(throughJsonFile(exported), 4)
+        expect(restored.accounts[0].id).toBe(7)
+        expect(restored.transactions[0].accountId).toBe(7)
+        expect(restored.loans[0].accountId).toBe(7)
+      }
+    })
+
+    it('includes the schema version while keeping the existing JSON format version', () => {
+      expect(buildBackupData({ ...fullBackup, schemaVersion: 4 })).toMatchObject({
+        version: 1,
+        schemaVersion: 4,
+      })
+    })
+
+    it('rejects unknown formats and newer database schemas', () => {
+      const current = buildBackupData({ ...fullBackup, schemaVersion: 4 })
+      expect(() => parseBackupData({ version: 2, entries: fullBackup }, 4)).toThrow(
+        new BackupVersionError('format', 2, 1)
+      )
+      expect(() => parseBackupData({ ...current, schemaVersion: 5 }, 4)).toThrow(
+        new BackupVersionError('schema', 5, 4)
+      )
+      expect(() => parseBackupData({ ...current, schemaVersion: '4' }, 4)).toThrow(
+        'Invalid backup file format'
+      )
+    })
+
+    it('formats compatibility errors with both versions', () => {
+      expect(formatBackupVersionError(new BackupVersionError('schema', 5, 4), formatVersion)).toBe(
+        'backupSchemaTooNew 5/4'
+      )
+      expect(formatBackupVersionError(new BackupVersionError('format', 2, 1), formatVersion)).toBe(
+        'backupFormatUnsupported 2/1'
       )
     })
 

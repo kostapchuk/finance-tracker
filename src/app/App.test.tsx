@@ -56,6 +56,16 @@ describe('App', () => {
     // Each view is a lazy chunk transformed on first import, which is slow under coverage.
   }, 20_000)
 
+  it('opens Settings when Telegram returns to the application', async () => {
+    history.replaceState(undefined, '', '/?cloud-backup=popup&code=test-code')
+    try {
+      render(<App />)
+      expect(await screen.findByText('dangerZone')).toBeInTheDocument()
+    } finally {
+      history.replaceState(undefined, '', '/')
+    }
+  })
+
   it('falls back to the dashboard for an unknown view', async () => {
     useAppStore.setState({ activeView: 'unknown' as 'dashboard' })
     render(<App />)

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SettingsPage } from './SettingsPage'
 
+import { db } from '@/database/db'
 import {
   accountRepo,
   categoryRepo,
@@ -147,8 +148,8 @@ describe('SettingsPage main view', () => {
     })
   })
 
-  it('exports a JSON backup', () => {
-    const createObjectURL = vi.fn(() => 'blob:x')
+  it('exports a JSON backup with the current database schema version', async () => {
+    const createObjectURL = vi.fn((_blob: Blob) => 'blob:x')
     const revokeObjectURL = vi.fn()
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -157,6 +158,9 @@ describe('SettingsPage main view', () => {
     fireEvent.click(screen.getByText('exportBackup'))
 
     expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
+    const [backup] = createObjectURL.mock.calls[0]
+    const exported = await backup.text()
+    expect(JSON.parse(exported)).toMatchObject({ version: 1, schemaVersion: db.verno })
     expect(click).toHaveBeenCalled()
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:x')
     vi.unstubAllGlobals()
@@ -298,6 +302,25 @@ describe('SettingsPage main view', () => {
 
     expect(await screen.findByText('Invalid backup file format')).toBeInTheDocument()
     expect(useAppStore.getState().accounts).toHaveLength(2)
+  })
+
+  it('refuses a backup from a newer schema without changing existing data', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<SettingsPage />)
+    const input = document.querySelector('input[accept=".json"]') as HTMLInputElement
+    const newer = { version: 1, schemaVersion: db.verno + 1, accounts: [], transactions: [] }
+
+    fireEvent.change(input, {
+      target: { files: [new File([JSON.stringify(newer)], 'newer.json')] },
+    })
+
+    expect(await screen.findByText('backupSchemaTooNew')).toBeInTheDocument()
+    const accounts = await accountRepo.getAll()
+    expect(accounts).toHaveLength(2)
+    expect(accounts.map((account) => account.id)).toEqual(
+      expect.arrayContaining([walletId, bankId])
+    )
+    expect(await transactionRepo.getAll()).toHaveLength(1)
   })
 
   it('deletes all data after confirmation', async () => {

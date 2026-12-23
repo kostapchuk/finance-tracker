@@ -17,7 +17,7 @@
 [![Lighthouse accessibility](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkostapchuk%2Ffinance-tracker%2Fbadges%2Flighthouse-accessibility.json)](https://github.com/kostapchuk/finance-tracker/actions/workflows/badges.yml)
 [![Lighthouse best practices](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkostapchuk%2Ffinance-tracker%2Fbadges%2Flighthouse-best-practices.json)](https://github.com/kostapchuk/finance-tracker/actions/workflows/badges.yml)
 [![Lighthouse SEO](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkostapchuk%2Ffinance-tracker%2Fbadges%2Flighthouse-seo.json)](https://github.com/kostapchuk/finance-tracker/actions/workflows/badges.yml)
-[![Bundle size](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkostapchuk%2Ffinance-tracker%2Fbadges%2Fbundle-size.json)](.size-limit.json)
+[![Bundle size](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkostapchuk%2Ffinance-tracker%2Fbadges%2Fbundle-size.json)](.size-limit.mjs)
 
 <!-- Deploy & product -->
 [![Live demo](https://img.shields.io/badge/demo-live-success?logo=vercel)](https://finance-tracker-swart.vercel.app)
@@ -83,7 +83,7 @@ npm ci
 | `npm run test:coverage` | Run unit tests with coverage report |
 | `npm run type-coverage` | Check TypeScript type coverage |
 | `npm run preview` | Preview production build locally |
-| `npm run size` | Check gzip bundle size against `.size-limit.json` budgets (run after build) |
+| `npm run size` | Check gzip bundle size against `.size-limit.mjs` budgets (run after build) |
 | `npm run test:e2e` | Run Playwright E2E tests |
 | `npm run test:e2e:mobile` | Run E2E tests with mobile viewport |
 | `npm run test:e2e:ui` | Run E2E tests with Playwright UI |
@@ -131,3 +131,16 @@ Once installed, the app works offline and launches like a native application.
 ## License
 
 [GNU Affero General Public License v3.0](LICENSE) or later. If you run a modified version of this app as a network service, you must make its complete source code available to its users.
+
+## Optional cloud data protection
+
+1. Create a Supabase project on the Free plan and run [cloud-backups.sql](supabase/cloud-backups.sql) in its SQL Editor.
+2. In [BotFather](https://t.me/BotFather), create a bot for the app and open **Login Widget** and switch to OpenID Connect Login if needed. Add the Supabase callback URL provided by the dashboard (`https://<project-ref>.supabase.co/auth/v1/callback` for the default hosted domain).
+3. In Supabase Authentication → Sign In / Providers → Custom Providers, create an [OIDC provider](https://supabase.com/docs/guides/auth/custom-oauth-providers) with identifier `custom:telegram`, issuer `https://oauth.telegram.org`, the BotFather Client ID and Client Secret, and scopes `openid profile`. Enable email-optional sign-in. Keep the Client Secret in Supabase.
+4. Set the Supabase Site URL to the app’s production URL. Allow both `?cloud-backup=popup` and `?cloud-backup=1` on the app origin in the Supabase redirect allowlist (for example `https://app.example.com/?cloud-backup=popup`, and the equivalent localhost URLs for development). Allow new identities to sign up via Telegram.
+5. Copy `.env.example` to `.env.local` for local development or set the same variables in your deployment. Use the Supabase project URL and its **publishable** key.
+6. Open Settings → Data Protection, choose **Connect**, complete Telegram sign-in, then choose **Sync data**. The browser uses a popup when available and the current window in standalone mode or when popups are blocked. On a replacement device, open **Import JSON → From the cloud**, connect the same Telegram account, then select and restore one of the three most recent versions. Restoring replaces that device's local finance data.
+
+Sync is manual and saves up to 5 MB per snapshot. If cloud data has changed since this device's last sync or restore, the app asks the user to restore before uploading again. Local export and import remain available. Supabase administrators can access stored snapshots.
+
+Deleting the cloud account requires typed confirmation. It deletes the Supabase identity and its snapshots and revokes future access to that account. Local data stays on the device. Re-run the SQL file when upgrading an existing deployment to install the new RPCs.

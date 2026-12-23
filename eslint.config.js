@@ -142,6 +142,11 @@ export default defineConfig([
     },
   },
   {
+    // The Window API requires literal null to disown a popup's opener.
+    files: ['src/features/settings/cloudBackup/callback.ts'],
+    rules: { 'unicorn/no-null': 'off' },
+  },
+  {
     // Dexie's `.stores()` schema migrations require the literal `null` (not
     // `undefined`) to mark a table for deletion between versions.
     files: ['**/database/db.ts'],

@@ -8,8 +8,11 @@ import type {
   AppVisit,
 } from '@/database/types'
 
+const backupFormatVersion = 1
+
 export interface BackupData {
   version: number
+  schemaVersion?: number
   exportedAt: string
   accounts: Account[]
   incomeSources: IncomeSource[]
@@ -31,6 +34,7 @@ export interface ParsedBackupData {
 }
 
 export function buildBackupData(data: {
+  schemaVersion?: number
   accounts: Account[]
   incomeSources: IncomeSource[]
   categories: Category[]
@@ -40,10 +44,34 @@ export function buildBackupData(data: {
   appVisits: AppVisit[]
 }): BackupData {
   return {
-    version: 1,
+    version: backupFormatVersion,
     exportedAt: new Date().toISOString(),
     ...data,
   }
+}
+
+export class BackupVersionError extends Error {
+  readonly kind: 'format' | 'schema'
+  readonly found: number
+  readonly supported: number
+
+  constructor(kind: 'format' | 'schema', found: number, supported: number) {
+    super('Unsupported backup version')
+    this.name = 'BackupVersionError'
+    this.kind = kind
+    this.found = found
+    this.supported = supported
+  }
+}
+
+export function formatBackupVersionError(
+  error: unknown,
+  translate: (key: 'backupFormatUnsupported' | 'backupSchemaTooNew') => string
+) {
+  if (!(error instanceof BackupVersionError)) return
+  return translate(error.kind === 'format' ? 'backupFormatUnsupported' : 'backupSchemaTooNew')
+    .replace('{found}', String(error.found))
+    .replace('{supported}', String(error.supported))
 }
 
 /**
@@ -56,20 +84,55 @@ export function buildBackupData(data: {
  * references whenever the original id sequence has gaps (e.g. after any
  * prior delete).
  */
-export function parseBackupData(raw?: unknown): ParsedBackupData {
+export function parseBackupData(raw?: unknown, supportedSchemaVersion?: number): ParsedBackupData {
   const data = raw as Record<string, unknown> | undefined
-  if (!data || typeof data !== 'object' || !data.version || !data.accounts || !data.transactions) {
-    throw new Error('Invalid backup file format')
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    typeof data.version !== 'number' ||
+    !Number.isSafeInteger(data.version) ||
+    data.version < 1
+  ) {
+    throw new TypeError('Invalid backup file format')
   }
 
-  const withDates = <T>(items: unknown, dateFields: (keyof T & string)[]): T[] =>
-    ((items as Record<string, unknown>[]) ?? []).map((item) => {
+  if (data.version !== backupFormatVersion) {
+    throw new BackupVersionError('format', data.version, backupFormatVersion)
+  }
+
+  const schemaVersion = data.schemaVersion
+  if (schemaVersion !== undefined) {
+    if (
+      typeof schemaVersion !== 'number' ||
+      !Number.isFinite(schemaVersion) ||
+      schemaVersion <= 0
+    ) {
+      throw new TypeError('Invalid backup file format')
+    }
+    if (supportedSchemaVersion !== undefined && schemaVersion > supportedSchemaVersion) {
+      throw new BackupVersionError('schema', schemaVersion, supportedSchemaVersion)
+    }
+  }
+
+  if (!Array.isArray(data.accounts) || !Array.isArray(data.transactions)) {
+    throw new TypeError('Invalid backup file format')
+  }
+
+  const withDates = <T>(items: unknown, dateFields: (keyof T & string)[]): T[] => {
+    const records: unknown = items ?? []
+    if (!Array.isArray(records)) throw new TypeError('Invalid backup file format')
+
+    return records.map((item: unknown) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new TypeError('Invalid backup file format')
+      }
       const result = { ...item } as Record<string, unknown>
       for (const field of dateFields) {
         if (result[field]) result[field] = new Date(result[field] as string)
       }
       return result as T
     })
+  }
 
   return {
     accounts: withDates<Account>(data.accounts, ['createdAt', 'updatedAt']),
