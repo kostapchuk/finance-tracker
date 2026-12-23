@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CloudBackupSection } from './CloudBackupSection'
 
 import { writeCloudSyncAnchor } from '@/database/backupStorage'
+import { db } from '@/database/db'
 import { accountRepo, settingsRepo } from '@/database/repositories'
 import { resetDbAndStore } from '@/test/db'
 
@@ -39,6 +40,7 @@ const timestamp = (hours = 0) => new Date(Date.now() - hours * 3_600_000).toISOS
 const account = { type: 'cash' as const, currency: 'USD', color: '#000000', balance: 25 }
 let rows: CloudRow[]
 let queryError: Error | undefined
+let pendingCloudRead: Promise<void> | undefined
 let emitSession: (event: string, value?: typeof session) => void
 let popup: { closed: boolean; opener?: object; location: { href: string }; close: () => void }
 
@@ -49,6 +51,7 @@ beforeEach(async () => {
   history.replaceState(undefined, '', '/')
   rows = []
   queryError = undefined
+  pendingCloudRead = undefined
   popup = {
     closed: false,
     opener: {},
@@ -93,7 +96,10 @@ beforeEach(async () => {
         count = limit
         return query
       }),
-      maybeSingle: vi.fn(async () => ({ data: result()[0], error: queryError })),
+      maybeSingle: vi.fn(async () => {
+        await pendingCloudRead
+        return { data: result()[0], error: queryError }
+      }),
       returns: vi.fn(async () => ({ data: result(), error: queryError })),
     }
     return query
@@ -138,13 +144,26 @@ async function clickSync() {
 }
 
 describe('Telegram connection', () => {
+  it('reserves the grey card while the initial Telegram session loads', async () => {
+    api.auth.onAuthStateChange.mockImplementationOnce((subscriber: typeof emitSession) => {
+      emitSession = subscriber
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    })
+    show({ importTarget: undefined })
+
+    expect(screen.getByRole('status', { name: 'cloudBackupLoading' })).toBeVisible()
+    expect(screen.queryByText('cloudBackupEmpty')).not.toBeInTheDocument()
+    act(() => emitSession('INITIAL_SESSION'))
+    expect(await screen.findByRole('button', { name: 'cloudBackupSignIn' })).toBeVisible()
+  })
+
   it('navigates the popup without giving Telegram an opener and updates after the popup closes', async () => {
     api.auth.onAuthStateChange.mockImplementationOnce((subscriber: typeof emitSession) => {
       subscriber('INITIAL_SESSION')
       return { data: { subscription: { unsubscribe: vi.fn() } } }
     })
-    show()
-    fireEvent.click(screen.getByRole('button', { name: 'cloudBackupSignIn' }))
+    const { imports } = show()
+    fireEvent.click(imports.getByRole('button', { name: 'cloudBackupSignIn' }))
     expect(globalThis.open).toHaveBeenCalledWith(
       'about:blank',
       '_blank',
@@ -161,6 +180,31 @@ describe('Telegram connection', () => {
     })
     popup.closed = true
     expect(await screen.findByText('Alice · cloudBackupLinked')).toBeVisible()
+  })
+
+  it('retries in the same window when the popup closes without an available session', async () => {
+    api.auth.onAuthStateChange.mockImplementationOnce((subscriber: typeof emitSession) => {
+      subscriber('INITIAL_SESSION')
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    })
+    api.auth.getSession.mockRejectedValueOnce(new Error('Popup session unavailable'))
+    api.auth.signInWithOAuth
+      .mockResolvedValueOnce({ data: { url: 'https://telegram.example' } })
+      .mockResolvedValueOnce({ data: { url: '#same-window-retry' } })
+    show({ importTarget: undefined })
+
+    fireEvent.click(screen.getByRole('button', { name: 'cloudBackupSignIn' }))
+    await waitFor(() => expect(popup.location.href).toBe('https://telegram.example'))
+    popup.closed = true
+    expect(await screen.findByRole('alert')).toHaveTextContent('cloudBackupSignInFailed')
+
+    fireEvent.click(screen.getByRole('button', { name: 'cloudBackupSignIn' }))
+    await waitFor(() => expect(location.hash).toBe('#same-window-retry'))
+    expect(globalThis.open).toHaveBeenCalledOnce()
+    expect(api.auth.signInWithOAuth).toHaveBeenLastCalledWith({
+      provider: 'custom:telegram',
+      options: { redirectTo: expect.stringMatching(/cloud-backup=1$/), skipBrowserRedirect: true },
+    })
   })
 
   it('lets the user try again after Telegram rejects sign-in', async () => {
@@ -201,12 +245,33 @@ describe('Telegram connection', () => {
 })
 
 describe('cloud sync', () => {
+  it('shows a neutral loading state and holds the last-sync row until the cloud snapshot arrives', async () => {
+    let finishRead: (() => void) | undefined
+    pendingCloudRead = new Promise<void>((resolve) => {
+      finishRead = resolve
+    })
+    await writeCloudSyncAnchor({ userId: 'alice', backupId: 7 })
+    rows = [{ id: 7, created_at: timestamp() }]
+    show({ importTarget: undefined })
+
+    expect(screen.getByText('cloudBackupLoading')).toHaveClass('text-muted-foreground')
+    expect(screen.queryByText('cloudBackupEmpty')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'cloudBackupSave' })).toBeDisabled()
+    const dateRow = screen.getByText('cloudBackupLastSync')
+    expect(dateRow).toHaveTextContent('—')
+
+    finishRead?.()
+    expect(await screen.findByText('cloudBackupFresh')).toHaveClass('text-success')
+    expect(screen.getByText('cloudBackupLastSync')).toBe(dateRow)
+    expect(dateRow.querySelector('time')).toHaveAttribute('datetime', rows[0].created_at)
+  })
+
   it('saves finance data and records the cloud revision on this device', async () => {
     await accountRepo.create({ ...account, name: 'Wallet' })
     const saved = { id: 8, created_at: timestamp() }
     api.rpc.mockReturnValue({ single: async () => ({ data: saved }) })
     show()
-    expect(await screen.findByText('cloudBackupEmpty')).toBeVisible()
+    expect(await screen.findByText('cloudBackupEmpty')).toHaveClass('text-muted-foreground')
     await clickSync()
 
     expect(await screen.findByText('cloudBackupFresh')).toHaveClass('text-success')
@@ -273,9 +338,10 @@ describe('cloud sync', () => {
 
   it('shows an unknown status when the cloud cannot be queried', async () => {
     queryError = new Error('Unavailable')
-    show({ importTarget: undefined })
+    const { imports } = show()
     expect(await screen.findByText('cloudBackupUnknown')).toBeVisible()
     expect(screen.getByRole('alert')).toHaveTextContent('cloudBackupFailed')
+    expect(await imports.findByRole('alert')).toHaveTextContent('cloudBackupFailed')
   })
 })
 
@@ -337,6 +403,39 @@ describe('cloud restore and deletion', () => {
     expect(onImported).not.toHaveBeenCalled()
   })
 
+  it('keeps existing data when a cloud copy uses a newer database schema', async () => {
+    await accountRepo.create({ ...account, name: 'Wallet' })
+    rows = [
+      {
+        id: 8,
+        created_at: timestamp(),
+        snapshot: { version: 1, schemaVersion: db.verno + 1, accounts: [], transactions: [] },
+      },
+    ]
+    const { imports, onImported } = show()
+    fireEvent.click(await imports.findByRole('button'))
+    fireEvent.click(imports.getByRole('button', { name: 'cloudBackupRestore' }))
+
+    expect(await imports.findByRole('alert')).toHaveTextContent('backupSchemaTooNew')
+    expect(await accountRepo.getAll()).toMatchObject([{ name: 'Wallet' }])
+    expect(onImported).not.toHaveBeenCalled()
+    fireEvent.click(imports.getByRole('button', { name: 'cancel' }))
+    expect(imports.queryByRole('alert')).toBeNull()
+  })
+
+  it('reports an interrupted restore without overwriting existing records', async () => {
+    await accountRepo.create({ ...account, name: 'Wallet' })
+    rows = [{ id: 8, created_at: timestamp() }]
+    const { imports, onImported } = show()
+    fireEvent.click(await imports.findByRole('button'))
+    queryError = new Error('Offline')
+    fireEvent.click(imports.getByRole('button', { name: 'cloudBackupRestore' }))
+
+    expect(await imports.findByRole('alert')).toHaveTextContent('cloudBackupFailed')
+    expect(await accountRepo.getAll()).toMatchObject([{ name: 'Wallet' }])
+    expect(onImported).not.toHaveBeenCalled()
+  })
+
   it('blocks cloud restoration during a local import', async () => {
     rows = [{ id: 8, created_at: timestamp() }]
     const { imports } = show({ localImportBusy: true })
@@ -355,7 +454,7 @@ describe('cloud restore and deletion', () => {
     expect(dialog.getByRole('button', { name: 'cloudBackupDeleteConfirm' })).toBeDisabled()
     fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'wrong phrase' } })
     expect(dialog.getByRole('button', { name: 'cloudBackupDeleteConfirm' })).toBeDisabled()
-    fireEvent.click(dialog.getByRole('button', { name: 'cancel' }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
     expect(api.rpc).not.toHaveBeenCalled()
     fireEvent.click(danger.getByRole('button', { name: 'cloudBackupDelete' }))
     const confirmation = within(screen.getByRole('dialog'))

@@ -175,6 +175,11 @@ const lazyTranslations = {
     incomeSources: 'Income Sources',
     currencies: 'Currencies',
     data: 'Data',
+    backupFormatUnsupported:
+      'Backup format {found} is unsupported (app: {supported}). Update the app.',
+    backupSchemaTooNew: 'Backup schema {found} is newer than {supported}. Update the app.',
+    cloudBackup: 'Data Protection',
+    cloudBackupLoading: 'Checking cloud protection…',
     backupImportLocal: 'Choose a local file',
     cloudBackupRestoreWarning: 'Importing replaces the finance data on this device.',
     exportBackup: 'Export Backup',
@@ -423,6 +428,11 @@ const lazyTranslations = {
     incomeSources: 'Источники дохода',
     currencies: 'Валюты',
     data: 'Данные',
+    backupFormatUnsupported:
+      'Формат копии {found} не поддерживается (в приложении: {supported}). Обновите приложение.',
+    backupSchemaTooNew: 'Схема базы в копии {found} новее {supported}. Обновите приложение.',
+    cloudBackup: 'Защита данных',
+    cloudBackupLoading: 'Проверяем защиту данных…',
     backupImportLocal: 'Выбрать локальный файл',
     cloudBackupRestoreWarning: 'Импорт заменит финансовые данные на этом устройстве.',
     exportBackup: 'Экспорт резервной копии',

@@ -11,7 +11,10 @@ import {
   openCloudBackupPopup,
 } from '../cloudBackup/callback'
 import { cloudBackupClient, signOutDeletedCloudAccount } from '../cloudBackup/client'
+import { readBackupSnapshot } from '../cloudBackup/snapshot'
 import { useCloudBackupLanguage } from '../cloudBackup/translations'
+
+import { CloudBackupPlaceholder } from './CloudBackupPlaceholder'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -23,13 +26,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import {
-  readBackupSnapshot,
-  restoreBackupSnapshot,
-  writeCloudSyncAnchor,
-} from '@/database/backupStorage'
+import { restoreBackupSnapshot, writeCloudSyncAnchor } from '@/database/backupStorage'
 import { settingsRepo } from '@/database/repositories'
 import { useAppStore } from '@/store/useAppStore'
+import { formatBackupVersionError } from '@/utils/backup'
 import { cn } from '@/utils/cn'
 
 interface CloudBackup {
@@ -162,8 +162,8 @@ export function CloudBackupSection({
   return (
     <section ref={sectionRef} className="px-4 py-4">
       <h3 className="section-label mb-3">{t('cloudBackup')}</h3>
-      <div className="space-y-3 rounded-xl bg-secondary/50 p-4">
-        {loading && <p role="status">{t('cloudBackupLoading')}</p>}
+      <div className="min-h-40 space-y-2 rounded-xl bg-secondary/50 p-4">
+        {loading && <CloudBackupPlaceholder label={t('cloudBackupLoading')} />}
         {!loading && !session && (
           <CloudBackupSignIn
             connecting={connecting}
@@ -291,13 +291,14 @@ function CloudProtection({
       : t('cloudBackupTelegramAccount')
   const [cloud, setCloud] = useState<CloudState>()
   const [busy, setBusy] = useState(false)
-  const [loaded, setLoaded] = useState(false)
+  const [checkedGeneration, setCheckedGeneration] = useState<number>()
   const [notice, setNotice] = useState<'saved' | 'restored' | 'empty' | 'failed'>()
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [now, setNow] = useState(Date.now)
   const [confirmation, setConfirmation] = useState('')
 
-  const latest = cloud?.latest
+  const loaded = checkedGeneration === localDataGeneration
+  const latest = loaded ? cloud?.latest : undefined
   const mustRestore = Boolean(latest && latest.id !== cloud?.anchorId)
   const isFresh = Boolean(
     latest &&
@@ -305,6 +306,7 @@ function CloudProtection({
     !cloud?.restoredOlderCopy &&
     now - Date.parse(latest.created_at) < 86_400_000
   )
+  const needsAttention = loaded && Boolean(latest) && !isFresh
   let syncStatus = t('cloudBackupLoading')
   if (loaded) {
     if (!cloud) syncStatus = t('cloudBackupUnknown')
@@ -328,7 +330,7 @@ function CloudProtection({
         }
       })
       .finally(() => {
-        if (active) setLoaded(true)
+        if (active) setCheckedGeneration(localDataGeneration)
       })
     return () => {
       active = false
@@ -356,7 +358,11 @@ function CloudProtection({
     const expected = await readCloudState(client, userId)
     const { snapshot, anchor, generation } = await readBackupSnapshot()
     const anchorId = anchor?.userId === userId ? anchor.backupId : undefined
-    setCloud({ latest: expected.latest, anchorId })
+    setCloud({
+      latest: expected.latest,
+      anchorId,
+      restoredOlderCopy: anchor?.userId === userId && anchor.restoredOlderCopy,
+    })
     if (expected.latest && expected.latest.id !== anchorId) return
 
     if (
@@ -446,7 +452,7 @@ function CloudProtection({
     setNotice(undefined)
   }
 
-  const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' })
+  const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short' })
 
   return (
     <>
@@ -454,29 +460,40 @@ function CloudProtection({
         <span
           className={cn(
             'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full',
-            isFresh ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'
+            isFresh && 'bg-success/15 text-success',
+            needsAttention && 'bg-destructive/15 text-destructive',
+            !isFresh && !needsAttention && 'bg-muted text-muted-foreground'
           )}
         >
           <RefreshCw className={cn('size-5', busy && 'motion-safe:animate-spin')} aria-hidden />
         </span>
         <div className="min-w-0">
-          <p className="break-all font-medium">
+          <p className="truncate font-medium">
             {displayName} · {t('cloudBackupLinked')}
           </p>
-          <p className={cn('text-sm', isFresh ? 'text-success' : 'text-destructive')}>
+          <p
+            role="status"
+            className={cn(
+              'min-h-5 text-sm',
+              isFresh && 'text-success',
+              needsAttention && 'text-destructive',
+              !isFresh && !needsAttention && 'text-muted-foreground'
+            )}
+          >
             {syncStatus}
           </p>
         </div>
       </div>
-      {latest && (
-        <p className="text-sm text-muted-foreground">
-          {t('cloudBackupLastSync')}{' '}
-          <time dateTime={latest.created_at}>{dateFormat.format(new Date(latest.created_at))}</time>
-        </p>
-      )}
-      {mustRestore && (
-        <p className="text-sm text-muted-foreground">{t('cloudBackupRestoreFirst')}</p>
-      )}
+      <p className="min-h-5 text-sm text-muted-foreground max-[375px]:min-h-10">
+        {t('cloudBackupLastSync')}{' '}
+        {latest ? (
+          <time className="whitespace-nowrap" dateTime={latest.created_at}>
+            {dateFormat.format(new Date(latest.created_at))}
+          </time>
+        ) : (
+          <span>—</span>
+        )}
+      </p>
       <Button
         type="button"
         disabled={busy || !loaded || mustRestore}
@@ -591,6 +608,7 @@ function CloudImportChoices({
   const [selected, setSelected] = useState<CloudBackup>()
   const [restoring, setRestoring] = useState(false)
   const [notice, setNotice] = useState<'changed' | 'failed'>()
+  const [versionError, setVersionError] = useState<string>()
   const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' })
 
   useEffect(() => {
@@ -615,6 +633,7 @@ function CloudImportChoices({
     if (!selected || !head) return
     setRestoring(true)
     setNotice(undefined)
+    setVersionError(undefined)
     try {
       if (await onRestore(selected, head.id)) return
       setSelected(undefined)
@@ -622,8 +641,10 @@ function CloudImportChoices({
       if (error) throw error
       setCopies(data)
       setNotice('changed')
-    } catch {
-      setNotice('failed')
+    } catch (error) {
+      const message = formatBackupVersionError(error, t)
+      if (message) setVersionError(message)
+      else setNotice('failed')
     } finally {
       setRestoring(false)
     }
@@ -644,7 +665,11 @@ function CloudImportChoices({
               type="button"
               variant="outline"
               disabled={restoring}
-              onClick={() => setSelected(undefined)}
+              onClick={() => {
+                setSelected(undefined)
+                setVersionError(undefined)
+                setNotice(undefined)
+              }}
             >
               {t('cancel')}
             </Button>
@@ -665,6 +690,7 @@ function CloudImportChoices({
                 onClick={() => {
                   setSelected(copy)
                   setNotice(undefined)
+                  setVersionError(undefined)
                 }}
               >
                 <time dateTime={copy.created_at}>
@@ -678,6 +704,7 @@ function CloudImportChoices({
       )}
       {notice === 'changed' && <p role="alert">{t('cloudBackupRestoreChanged')}</p>}
       {notice === 'failed' && <p role="alert">{t('cloudBackupFailed')}</p>}
+      {versionError && <p role="alert">{versionError}</p>}
     </div>
   )
 }

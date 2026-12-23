@@ -3,10 +3,10 @@ import { settingsRepo } from './repositories'
 import { normalizeTransactionAmounts } from './transactionAmounts'
 import type { CloudSyncAnchor } from './types'
 
-import { buildBackupData, parseBackupData } from '@/utils/backup'
+import { parseBackupData } from '@/utils/backup'
 import { roundCurrencyAmount } from '@/utils/money'
 
-const backupTables = [
+export const backupTables = [
   db.accounts,
   db.incomeSources,
   db.categories,
@@ -16,45 +16,8 @@ const backupTables = [
   db.appVisits,
 ]
 
-export function readBackupSnapshot() {
-  return db.transaction('r', [...backupTables, db.settings], async () => {
-    const [
-      accounts,
-      incomeSources,
-      categories,
-      transactions,
-      loans,
-      customCurrencies,
-      appVisits,
-      settings,
-    ] = await Promise.all([
-      db.accounts.toArray(),
-      db.incomeSources.toArray(),
-      db.categories.toArray(),
-      db.transactions.toArray(),
-      db.loans.toArray(),
-      db.customCurrencies.toArray(),
-      db.appVisits.toArray(),
-      settingsRepo.get(),
-    ])
-    return {
-      snapshot: buildBackupData({
-        accounts,
-        incomeSources,
-        categories,
-        transactions,
-        loans,
-        customCurrencies,
-        appVisits,
-      }),
-      anchor: settings?.cloudSyncAnchor,
-      generation: settings?.cloudSyncGeneration ?? 0,
-    }
-  })
-}
-
 export async function restoreBackupSnapshot(raw: unknown, anchor?: CloudSyncAnchor) {
-  const data = parseBackupData(raw)
+  const data = parseBackupData(raw, db.verno)
 
   await db.transaction('rw', [...backupTables, db.settings], async () => {
     await db.accounts.clear()

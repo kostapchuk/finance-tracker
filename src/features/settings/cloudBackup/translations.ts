@@ -2,8 +2,6 @@ import { useLanguage } from '@/hooks/useLanguage'
 
 const cloudStrings = {
   en: {
-    cloudBackup: 'Data Protection',
-    cloudBackupLoading: 'Checking cloud protection…',
     cloudBackupSignInHint: 'Connect Telegram so you can recover your data if you lose this device.',
     cloudBackupPrivacy:
       'We use your Telegram ID to link your account. Your finance data is saved online only when you sync.',
@@ -16,7 +14,7 @@ const cloudStrings = {
     cloudBackupUnknown: 'Could not check sync status',
     cloudBackupOlderRestored: 'Earlier copy restored. Sync to save it.',
     cloudBackupStale: 'Sync is over 24 hours old',
-    cloudBackupDeviceNotSynced: 'This device is not synced',
+    cloudBackupDeviceNotSynced: 'Restore this device through Import JSON',
     cloudBackupSave: 'Sync data',
     backupImportCloud: 'From the cloud',
     backupImportNoCloud: 'No cloud copies yet.',
@@ -25,7 +23,6 @@ const cloudStrings = {
     cloudBackupEmpty: 'Not synced yet',
     cloudBackupNothingToSync: 'There is no finance data to sync yet.',
     cloudBackupLastSync: 'Last sync',
-    cloudBackupRestoreFirst: 'Use Import JSON to restore a cloud copy before syncing this device.',
     cloudBackupRestore: 'Restore data',
     cloudBackupRestoreChanged: 'A newer sync is available. Review its time and confirm again.',
     cloudBackupRestored: 'Your data has been restored to this device.',
@@ -38,8 +35,6 @@ const cloudStrings = {
     cloudBackupDeleted: 'Cloud data and account deleted. Data on this device is still available.',
   },
   ru: {
-    cloudBackup: 'Защита данных',
-    cloudBackupLoading: 'Проверяем защиту данных…',
     cloudBackupSignInHint:
       'Подключите Telegram, чтобы восстановить данные, если потеряете устройство.',
     cloudBackupPrivacy:
@@ -52,8 +47,8 @@ const cloudStrings = {
     cloudBackupFresh: 'Копия сохранена за последние сутки',
     cloudBackupUnknown: 'Статус синхронизации недоступен',
     cloudBackupOlderRestored: 'Восстановлена более ранняя копия',
-    cloudBackupStale: 'Последняя синхронизация больше суток назад',
-    cloudBackupDeviceNotSynced: 'Это устройство не синхронизировано',
+    cloudBackupStale: 'Копия старше суток',
+    cloudBackupDeviceNotSynced: 'Восстановите через импорт JSON',
     cloudBackupSave: 'Синхронизировать',
     backupImportCloud: 'Из облака',
     backupImportNoCloud: 'В облаке пока нет копий.',
@@ -62,7 +57,6 @@ const cloudStrings = {
     cloudBackupEmpty: 'Ещё не синхронизировано',
     cloudBackupNothingToSync: 'Финансовых данных для синхронизации пока нет.',
     cloudBackupLastSync: 'Последняя синхронизация',
-    cloudBackupRestoreFirst: 'Восстановите копию из облака через «Загрузить данные из JSON».',
     cloudBackupRestore: 'Восстановить данные',
     cloudBackupRestoreChanged: 'Данные в облаке обновились. Проверьте время и подтвердите ещё раз.',
     cloudBackupRestored: 'Данные восстановлены на этом устройстве.',
@@ -82,7 +76,23 @@ export function useCloudBackupLanguage() {
   const { language, t } = useLanguage()
   return {
     language,
-    t: (key: CloudTranslationKey | 'cancel' | 'processing') =>
-      key === 'cancel' || key === 'processing' ? t(key) : cloudStrings[language][key],
+    t: (
+      key:
+        | CloudTranslationKey
+        | 'cancel'
+        | 'processing'
+        | 'cloudBackup'
+        | 'cloudBackupLoading'
+        | 'backupFormatUnsupported'
+        | 'backupSchemaTooNew'
+    ) =>
+      key === 'cancel' ||
+      key === 'processing' ||
+      key === 'cloudBackup' ||
+      key === 'cloudBackupLoading' ||
+      key === 'backupFormatUnsupported' ||
+      key === 'backupSchemaTooNew'
+        ? t(key)
+        : cloudStrings[language][key],
   }
 }

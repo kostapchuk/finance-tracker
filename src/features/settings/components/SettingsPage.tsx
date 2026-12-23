@@ -37,6 +37,7 @@ import { lazy, Suspense, useState, useRef, useCallback } from 'react'
 
 import { version } from '../../../../package.json'
 
+import { CloudBackupPlaceholder } from './CloudBackupPlaceholder'
 import { CurrencyForm } from './CurrencyForm'
 
 import { BlurredAmount } from '@/components/ui/BlurredAmount'
@@ -76,7 +77,7 @@ import {
 import { IncomeSourceForm } from '@/features/income/components/IncomeSourceForm'
 import { useLanguage } from '@/hooks/useLanguage'
 import { useAppStore } from '@/store/useAppStore'
-import { buildBackupData } from '@/utils/backup'
+import { buildBackupData, formatBackupVersionError } from '@/utils/backup'
 import { cn } from '@/utils/cn'
 import { buildTransactionsCsv, CSV_FORMATS } from '@/utils/csvExport'
 import { formatCurrency } from '@/utils/currency'
@@ -194,6 +195,7 @@ export function SettingsPage() {
     setIsExporting(true)
     try {
       const data = buildBackupData({
+        schemaVersion: db.verno,
         accounts,
         incomeSources,
         categories,
@@ -273,7 +275,10 @@ export function SettingsPage() {
       setBackupImportOpen(false)
     } catch (error) {
       console.error('Import failed:', error)
-      setImportError(error instanceof Error ? error.message : 'Import failed')
+      setImportError(
+        formatBackupVersionError(error, t) ??
+          (error instanceof Error ? error.message : 'Import failed')
+      )
     } finally {
       setIsImporting(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
@@ -625,7 +630,16 @@ export function SettingsPage() {
       </div>
 
       {CloudBackupSection && (
-        <Suspense>
+        <Suspense
+          fallback={
+            <section className="px-4 py-4">
+              <h3 className="section-label mb-3">{t('cloudBackup')}</h3>
+              <div className="min-h-40 rounded-xl bg-secondary/50 p-4">
+                <CloudBackupPlaceholder label={t('cloudBackupLoading')} />
+              </div>
+            </section>
+          }
+        >
           <CloudBackupSection
             dangerZone={cloudDangerZone}
             importTarget={cloudImportTarget}
