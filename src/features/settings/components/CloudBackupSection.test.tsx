@@ -35,7 +35,9 @@ interface CloudRow {
   snapshot?: unknown
 }
 
-const session = { user: { id: 'alice', user_metadata: { name: 'Alice' } } }
+const session: { user: { id: string; user_metadata: { name?: string } } } = {
+  user: { id: 'alice', user_metadata: { name: 'Alice' } },
+}
 const timestamp = (hours = 0) => new Date(Date.now() - hours * 3_600_000).toISOString()
 const account = { type: 'cash' as const, currency: 'USD', color: '#000000', balance: 25 }
 let rows: CloudRow[]
@@ -155,6 +157,14 @@ describe('Telegram connection', () => {
     expect(screen.queryByText('cloudBackupEmpty')).not.toBeInTheDocument()
     act(() => emitSession('INITIAL_SESSION'))
     expect(await screen.findByRole('button', { name: 'cloudBackupSignIn' })).toBeVisible()
+  })
+
+  it('shows a Telegram fallback label when the account has no display name', async () => {
+    show({ importTarget: undefined })
+
+    act(() => emitSession('SIGNED_IN', { user: { ...session.user, user_metadata: {} } }))
+
+    expect(await screen.findByText('cloudBackupTelegramAccount · cloudBackupLinked')).toBeVisible()
   })
 
   it('navigates the popup without giving Telegram an opener and updates after the popup closes', async () => {
