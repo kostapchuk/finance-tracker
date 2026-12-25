@@ -6,6 +6,7 @@ const cloudStrings = {
     cloudBackupPrivacy:
       'We use your Telegram ID to link your account. Your finance data is saved online only when you sync.',
     cloudBackupSignIn: 'Connect',
+    cloudBackupSignOut: 'Sign out of Telegram',
     cloudBackupConnecting: 'Connecting…',
     cloudBackupSignInFailed: 'Could not connect Telegram. Try again.',
     cloudBackupTelegramAccount: 'Telegram',
@@ -26,7 +27,7 @@ const cloudStrings = {
     cloudBackupRestore: 'Restore data',
     cloudBackupRestoreChanged: 'A newer sync is available. Review its time and confirm again.',
     cloudBackupRestored: 'Your data has been restored to this device.',
-    cloudBackupDelete: 'Delete cloud data and account',
+    cloudBackupDelete: 'Delete cloud data',
     cloudBackupDeleteWarning:
       'This permanently deletes your cloud data and app account and ends access to cloud data on all devices. Finance data on this device stays here.',
     cloudBackupDeleteType: 'Type the phrase to confirm',
@@ -40,6 +41,7 @@ const cloudStrings = {
     cloudBackupPrivacy:
       'Для привязки используем Telegram ID. Финансовые данные сохраняются в облаке только по кнопке «Синхронизировать».',
     cloudBackupSignIn: 'Подключить',
+    cloudBackupSignOut: 'Выйти из аккаунта Telegram',
     cloudBackupConnecting: 'Подключаем…',
     cloudBackupSignInFailed: 'Не удалось подключить Telegram. Попробуйте ещё раз.',
     cloudBackupTelegramAccount: 'Telegram',
@@ -60,7 +62,7 @@ const cloudStrings = {
     cloudBackupRestore: 'Восстановить данные',
     cloudBackupRestoreChanged: 'Данные в облаке обновились. Проверьте время и подтвердите ещё раз.',
     cloudBackupRestored: 'Данные восстановлены на этом устройстве.',
-    cloudBackupDelete: 'Удалить облачные данные и аккаунт',
+    cloudBackupDelete: 'Удалить облачные данные',
     cloudBackupDeleteWarning:
       'Облачные данные и аккаунт приложения будут удалены навсегда. Доступ к облачным данным прекратится на всех устройствах. Данные на этом устройстве сохранятся.',
     cloudBackupDeleteType: 'Для подтверждения введите фразу',

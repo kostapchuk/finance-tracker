@@ -1,5 +1,5 @@
 import type { Provider, Session, SupabaseClient } from '@supabase/supabase-js'
-import { ChevronRight, RefreshCw, Trash2 } from 'lucide-react'
+import { ChevronRight, LogOut, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -467,7 +467,7 @@ function CloudProtection({
         >
           <RefreshCw className={cn('size-5', busy && 'motion-safe:animate-spin')} aria-hidden />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate font-medium">
             {displayName} · {t('cloudBackupLinked')}
           </p>
@@ -483,6 +483,22 @@ function CloudProtection({
             {syncStatus}
           </p>
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="shrink-0"
+          aria-label={t('cloudBackupSignOut')}
+          disabled={busy || localImportBusy}
+          onClick={() =>
+            void run(async () => {
+              const { error } = await client.auth.signOut({ scope: 'local' })
+              if (error) throw error
+            })
+          }
+        >
+          <LogOut className="size-5 text-destructive" aria-hidden />
+        </Button>
       </div>
       <p className="min-h-5 text-sm text-muted-foreground max-[375px]:min-h-10">
         {t('cloudBackupLastSync')}{' '}

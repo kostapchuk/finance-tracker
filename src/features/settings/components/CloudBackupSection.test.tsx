@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
     onAuthStateChange: vi.fn(),
     getSession: vi.fn(),
     signInWithOAuth: vi.fn(),
+    signOut: vi.fn(),
   },
   from: vi.fn(),
   rpc: vi.fn(),
@@ -450,6 +451,41 @@ describe('cloud restore and deletion', () => {
     rows = [{ id: 8, created_at: timestamp() }]
     const { imports } = show({ localImportBusy: true })
     expect(await imports.findByRole('button')).toBeDisabled()
+  })
+
+  it('signs out locally without deleting cloud copies or changing local data', async () => {
+    await accountRepo.create({ ...account, name: 'Wallet' })
+    const anchor = { userId: 'alice', backupId: 8 }
+    await writeCloudSyncAnchor(anchor)
+    rows = [{ id: 8, created_at: timestamp() }]
+    api.auth.signOut.mockImplementation(async () => {
+      emitSession('SIGNED_OUT')
+      return { error: undefined }
+    })
+    const { danger } = show()
+    await screen.findByText('cloudBackupFresh')
+    fireEvent.click(screen.getByRole('button', { name: 'cloudBackupSignOut' }))
+
+    expect(await screen.findByRole('button', { name: 'cloudBackupSignIn' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'cloudBackupSignOut' })).not.toBeInTheDocument()
+    expect(danger.queryByRole('button', { name: 'cloudBackupDelete' })).toBeNull()
+    expect(api.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(api.rpc).not.toHaveBeenCalled()
+    const settings = await settingsRepo.get()
+    expect(settings?.cloudSyncAnchor).toEqual(anchor)
+    expect(await accountRepo.getAll()).toMatchObject([{ name: 'Wallet' }])
+  })
+
+  it('keeps Telegram connected and allows a retry when sign-out fails', async () => {
+    api.auth.signOut.mockResolvedValue({ error: new Error('Unavailable') })
+    show()
+    await screen.findByText('cloudBackupEmpty')
+    const signOut = screen.getByRole('button', { name: 'cloudBackupSignOut' })
+    fireEvent.click(signOut)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('cloudBackupFailed')
+    expect(screen.getByText('Alice · cloudBackupLinked')).toBeVisible()
+    expect(signOut).toBeEnabled()
   })
 
   it('keeps local data when the user confirms account deletion', async () => {
