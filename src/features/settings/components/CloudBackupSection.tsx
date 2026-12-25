@@ -500,16 +500,14 @@ function CloudProtection({
           <LogOut className="size-5 text-destructive" aria-hidden />
         </Button>
       </div>
-      <p className="min-h-5 text-sm text-muted-foreground max-[375px]:min-h-10">
-        {t('cloudBackupLastSync')}{' '}
-        {latest ? (
+      {latest && (
+        <p className="min-h-5 text-sm text-muted-foreground max-[375px]:min-h-10">
+          {t('cloudBackupLastSync')}{' '}
           <time className="whitespace-nowrap" dateTime={latest.created_at}>
             {dateFormat.format(new Date(latest.created_at))}
           </time>
-        ) : (
-          <span>—</span>
-        )}
-      </p>
+        </p>
+      )}
       <Button
         type="button"
         disabled={busy || !loaded || mustRestore}
