@@ -261,6 +261,8 @@ async function readCloudState(client: SupabaseClient, userId: string): Promise<C
   }
 }
 
+type CloudNotice = 'saved' | 'restored' | 'empty' | 'failed'
+
 function CloudProtection({
   client,
   session,
@@ -292,7 +294,7 @@ function CloudProtection({
   const [cloud, setCloud] = useState<CloudState>()
   const [busy, setBusy] = useState(false)
   const [checkedGeneration, setCheckedGeneration] = useState<number>()
-  const [notice, setNotice] = useState<'saved' | 'restored' | 'empty' | 'failed'>()
+  const [notice, setNotice] = useState<CloudNotice>()
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [now, setNow] = useState(Date.now)
   const [confirmation, setConfirmation] = useState('')
@@ -342,11 +344,10 @@ function CloudProtection({
     return () => globalThis.clearInterval(timer)
   }, [])
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<CloudNotice | void>) {
     setBusy(true)
-    setNotice(undefined)
     try {
-      await action()
+      setNotice((await action()) ?? undefined)
     } catch {
       setNotice('failed')
     } finally {
@@ -354,7 +355,7 @@ function CloudProtection({
     }
   }
 
-  async function sync() {
+  async function sync(): Promise<CloudNotice | void> {
     const expected = await readCloudState(client, userId)
     const { snapshot, anchor, generation } = await readBackupSnapshot()
     const anchorId = anchor?.userId === userId ? anchor.backupId : undefined
@@ -375,8 +376,7 @@ function CloudProtection({
         snapshot.customCurrencies,
       ].every((records) => records.length === 0)
     ) {
-      setNotice('empty')
-      return
+      return 'empty'
     }
 
     const { data: saved, error } = await client
@@ -394,7 +394,7 @@ function CloudProtection({
     const anchored = await writeCloudSyncAnchor({ userId, backupId: saved.id }, generation)
     setCloud({ latest: saved, anchorId: anchored ? saved.id : undefined })
     setNow(Date.now())
-    setNotice('saved')
+    return 'saved'
   }
 
   async function restore(selected: CloudBackup, headId: number) {
@@ -453,6 +453,7 @@ function CloudProtection({
   }
 
   const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short' })
+  const lastSyncDate = latest ? new Date(latest.created_at) : new Date(now)
 
   return (
     <>
@@ -474,7 +475,7 @@ function CloudProtection({
           <p
             role="status"
             className={cn(
-              'min-h-5 text-sm',
+              'min-h-10 text-sm sm:min-h-5',
               isFresh && 'text-success',
               needsAttention && 'text-destructive',
               !isFresh && !needsAttention && 'text-muted-foreground'
@@ -482,6 +483,11 @@ function CloudProtection({
           >
             {syncStatus}
           </p>
+          {notice === 'saved' && (
+            <p className="sr-only" role="status">
+              {t('cloudBackupSaved')}
+            </p>
+          )}
         </div>
         <Button
           type="button"
@@ -500,14 +506,20 @@ function CloudProtection({
           <LogOut className="size-5 text-destructive" aria-hidden />
         </Button>
       </div>
-      {latest && (
-        <p className="min-h-5 text-sm text-muted-foreground max-[375px]:min-h-10">
-          {t('cloudBackupLastSync')}{' '}
-          <time className="whitespace-nowrap" dateTime={latest.created_at}>
-            {dateFormat.format(new Date(latest.created_at))}
-          </time>
-        </p>
-      )}
+      <p
+        className={cn(
+          'min-h-5 text-sm text-muted-foreground max-[375px]:min-h-10',
+          !latest && 'invisible'
+        )}
+      >
+        {t('cloudBackupLastSync')}{' '}
+        <time
+          className="whitespace-nowrap"
+          dateTime={latest?.created_at ?? lastSyncDate.toISOString()}
+        >
+          {dateFormat.format(lastSyncDate)}
+        </time>
+      </p>
       <Button
         type="button"
         disabled={busy || !loaded || mustRestore}
@@ -515,11 +527,6 @@ function CloudProtection({
       >
         {t(busy ? 'processing' : 'cloudBackupSave')}
       </Button>
-      {notice === 'saved' && (
-        <p className="sr-only" role="status">
-          {t('cloudBackupSaved')}
-        </p>
-      )}
       {notice === 'restored' && <p role="status">{t('cloudBackupRestored')}</p>}
       {notice === 'empty' && <p role="status">{t('cloudBackupNothingToSync')}</p>}
       {!deleteOpen && notice === 'failed' && <p role="alert">{t('cloudBackupFailed')}</p>}
