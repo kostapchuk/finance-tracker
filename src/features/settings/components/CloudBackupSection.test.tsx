@@ -268,11 +268,12 @@ describe('cloud sync', () => {
     expect(screen.getByText('cloudBackupLoading')).toHaveClass('text-muted-foreground')
     expect(screen.queryByText('cloudBackupEmpty')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'cloudBackupSave' })).toBeDisabled()
-    expect(screen.queryByText('cloudBackupLastSync')).not.toBeInTheDocument()
+    expect(screen.getByText('cloudBackupLastSync')).toHaveClass('invisible')
 
     finishRead?.()
     expect(await screen.findByText('cloudBackupFresh')).toHaveClass('text-success')
     const dateRow = screen.getByText('cloudBackupLastSync')
+    expect(dateRow).toBeVisible()
     expect(dateRow.querySelector('time')).toHaveAttribute('datetime', rows[0].created_at)
   })
 
@@ -282,7 +283,7 @@ describe('cloud sync', () => {
     api.rpc.mockReturnValue({ single: async () => ({ data: saved }) })
     show()
     expect(await screen.findByText('cloudBackupEmpty')).toHaveClass('text-muted-foreground')
-    expect(screen.queryByText('cloudBackupLastSync')).not.toBeInTheDocument()
+    expect(screen.getByText('cloudBackupLastSync')).toHaveClass('invisible')
     await clickSync()
 
     expect(await screen.findByText('cloudBackupFresh')).toHaveClass('text-success')
@@ -317,6 +318,17 @@ describe('cloud sync', () => {
     show()
     await clickSync()
     expect(await screen.findByText('cloudBackupNothingToSync')).toBeVisible()
+
+    let finishRead: (() => void) | undefined
+    pendingCloudRead = new Promise<void>((resolve) => {
+      finishRead = resolve
+    })
+    await clickSync()
+    expect(screen.getByRole('button', { name: 'processing' })).toBeDisabled()
+    expect(screen.getByText('cloudBackupNothingToSync')).toBeVisible()
+
+    finishRead?.()
+    expect(await screen.findByRole('button', { name: 'cloudBackupSave' })).toBeEnabled()
     expect(api.rpc).not.toHaveBeenCalled()
   })
 
